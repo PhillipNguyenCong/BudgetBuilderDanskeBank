@@ -1,47 +1,70 @@
-import { isHistorical, outsideActivityCoverage, monthLabel } from './budgetMonth';
+import {
+  activityCoverageMessage,
+  budgetDateLabel,
+  hasActivityCoverage,
+  isHistorical,
+} from './budgetMonth';
 import { View } from 'react-native';
-import { spacing } from '../../../foundation/theme/theme';
+import { colors, spacing } from '../../../foundation/theme/theme';
 import { Button } from '../../../foundation/components/Button';
 import { ReadMore } from '../../../foundation/components/ReadMore';
 import type { SpendingSummary } from '@budget-builder/contracts';
 import { AppText } from '../../../foundation/components/AppText';
 import { SpendingFigures } from './SpendingFigures';
+import { formatDkk } from '../../budget-shared';
 export function SnapshotNotice({
   summary,
   onRefresh,
   onOpenActivity,
   refreshing,
   refreshError,
+  showAccount = true,
+  showActivityDate = false,
 }: {
   summary: SpendingSummary;
   onOpenActivity?: (() => void) | undefined;
   onRefresh?: (() => void) | undefined;
   refreshing?: boolean;
   refreshError?: string | null;
+  showAccount?: boolean;
+  showActivityDate?: boolean;
 }) {
+  const hasActivity = hasActivityCoverage(summary);
+  const { snapshotDate, quality } = summary;
+  const coverageEnd = quality.coverage.to;
+  const activityThrough = coverageEnd && coverageEnd < snapshotDate ? coverageEnd : snapshotDate;
   return (
     <View style={{ gap: spacing.small }}>
-      <AppText variant="label">
-        {summary.account.name}
-        {summary.account.maskedIdentifier ? ` · ${summary.account.maskedIdentifier}` : ''}
-      </AppText>
+      {showAccount ? (
+        <AppText variant="label">
+          {summary.account.name}
+          {summary.account.maskedIdentifier ? ` · ${summary.account.maskedIdentifier}` : ''}
+        </AppText>
+      ) : null}
       {isHistorical(summary) ? (
         <AppText variant="small">Historical view · Current plan applied</AppText>
       ) : null}
-      {summary.reviewCount > 0 ? (
-        <AppText accessibilityRole="alert">
-          {summary.reviewCount}{' '}
-          {summary.reviewCount === 1 ? 'transaction needs' : 'transactions need'} review. Open
-          account activity to see uncertain records.
+      {showActivityDate && hasActivity ? (
+        <AppText variant="small" style={{ color: colors.muted }}>
+          {summary.overall.limitations.length || activityThrough < snapshotDate
+            ? 'Provisional · '
+            : ''}
+          Activity through {budgetDateLabel(activityThrough)}
         </AppText>
+      ) : null}
+      {summary.reviewCount > 0 ? (
+        <>
+          <AppText accessibilityRole="alert">
+            {summary.reviewCount}{' '}
+            {summary.reviewCount === 1 ? 'transaction needs' : 'transactions need'} review.
+          </AppText>
+          {onOpenActivity ? (
+            <Button label="Review transactions" variant="secondary" onPress={onOpenActivity} />
+          ) : null}
+        </>
       ) : null}
       <ReadMore title="About this budget" label="Budget details">
         <AppText>Demo data as of {summary.sourceSnapshotDate ?? summary.snapshotDate}</AppText>
-        {outsideActivityCoverage(summary) ? (
-          <AppText>
-            No activity data for {monthLabel(summary.month)}. The estimate uses your plan.
-          </AppText>
-        ) : null}
         {onRefresh ? (
           <Button
             label={refreshing ? 'Refreshing…' : 'Refresh spending'}
@@ -58,11 +81,21 @@ export function SnapshotNotice({
         {onOpenActivity ? (
           <Button label="View monthly transactions" onPress={onOpenActivity} variant="secondary" />
         ) : null}
-        <SpendingFigures
-          numbers={summary.overall}
-          daysRemaining={summary.daysRemaining}
-          historicalMonth={isHistorical(summary) ? summary.month : undefined}
-        />
+        {hasActivity ? (
+          <SpendingFigures
+            numbers={summary.overall}
+            daysRemaining={summary.daysRemaining}
+            showActivityGuide={false}
+            historicalMonth={isHistorical(summary) ? summary.month : undefined}
+          />
+        ) : (
+          <>
+            <AppText>{activityCoverageMessage(summary)}</AppText>
+            <AppText>
+              Planned everyday spending · {formatDkk(summary.overall.allocationOere)}
+            </AppText>
+          </>
+        )}
         <AppText variant="small">
           Source coverage: {summary.quality.coverage.from ?? 'unknown start'} to{' '}
           {summary.quality.coverage.to ?? 'unknown end'}.
@@ -87,6 +120,12 @@ export function SnapshotNotice({
           Remaining = allocation + carried in − booked − pending − unconfirmed. Confirmed refunds
           restore the selected pot.
         </AppText>
+        {hasActivity && !isHistorical(summary) ? (
+          <AppText>
+            Spending pace compares spending and known commitments with the share of your monthly
+            allowance for the days elapsed through the snapshot date.
+          </AppText>
+        ) : null}
         <AppText>
           Bill amounts are per payment; monthly equivalents are planning allocations, not additional
           payments. Payment scheduling, cash-flow forecasts, accumulated balances and month-end

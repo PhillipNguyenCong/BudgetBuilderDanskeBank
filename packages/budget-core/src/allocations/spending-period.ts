@@ -1,4 +1,4 @@
-import { DateSchema, NonNegativeOereSchema } from '@budget-builder/contracts';
+import { DateSchema, NonNegativeOereSchema, type SpendingNumbers } from '@budget-builder/contracts';
 
 export function remainingDays(date: string): number {
   DateSchema.parse(date);
@@ -14,7 +14,28 @@ export function periodShareDkk(amountOere: bigint, days: number, periodDays: num
   return Number((amountOere * BigInt(periodDays) + denominator / 2n) / denominator);
 }
 
-export function plannedWeeklyDkk(monthlyOere: number, month: string): number {
+function plannedPeriodDkk(monthlyOere: number, month: string, days: number): number {
   NonNegativeOereSchema.parse(monthlyOere);
-  return periodShareDkk(BigInt(monthlyOere), remainingDays(`${month}-01`), 7);
+  return periodShareDkk(BigInt(monthlyOere), remainingDays(`${month}-01`), days);
+}
+
+export const plannedDailyDkk = (monthlyOere: number, month: string) =>
+  plannedPeriodDkk(monthlyOere, month, 1);
+
+export const plannedWeeklyDkk = (monthlyOere: number, month: string) =>
+  plannedPeriodDkk(monthlyOere, month, 7);
+
+export function monthlySpendingPace(
+  numbers: Pick<SpendingNumbers, 'allocationOere' | 'carriedInOere' | 'remainingOere'>,
+  date: string,
+): 'on-pace' | 'ahead-of-pace' | 'over-budget' | 'unavailable' {
+  if (numbers.remainingOere < 0) return 'over-budget';
+  const allowance = BigInt(numbers.allocationOere) + BigInt(numbers.carriedInOere);
+  if (allowance === 0n) return 'unavailable';
+
+  const monthDays = remainingDays(`${date.slice(0, 7)}-01`);
+  const elapsedDays = monthDays - remainingDays(date) + 1;
+  // The remainder already includes booked spending and known outstanding commitments.
+  const used = allowance - BigInt(numbers.remainingOere);
+  return used * BigInt(monthDays) > allowance * BigInt(elapsedDays) ? 'ahead-of-pace' : 'on-pace';
 }

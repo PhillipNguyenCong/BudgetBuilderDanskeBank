@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BudgetPlanSchema } from '@budget-builder/contracts';
-import { calculatePlan, plannedWeeklyDkk, proposeSavingsUpdate } from './index.js';
+import {
+  calculatePlan,
+  monthlySpendingPace,
+  plannedDailyDkk,
+  plannedWeeklyDkk,
+  proposeSavingsUpdate,
+} from './index.js';
 const row = (id: string, amountOere: number) => ({ id, label: id, amountOere });
 export const plan = {
   name: 'My budget',
@@ -76,4 +82,33 @@ test('grocery planning spreads the monthly allocation over actual calendar days 
   assert.equal(plannedWeeklyDkk(637200, '2028-02'), 1538);
   assert.equal(plannedWeeklyDkk(200, '2026-02'), 1);
   assert.equal(plannedWeeklyDkk(0, '2026-11'), 0);
+});
+
+test('daily and weekly plans use calendar periods and round directly from oere', () => {
+  assert.equal(plannedDailyDkk(553699, '2026-11'), 185);
+  assert.equal(plannedWeeklyDkk(937500, '2026-11'), 2188);
+  assert.equal(plannedDailyDkk(553699, '2028-02'), 191);
+  assert.equal(plannedDailyDkk(553699, '2027-02'), 198);
+  assert.equal(plannedDailyDkk(0, '2026-11'), 0);
+});
+
+test('monthly pace compares the same remainder against the elapsed calendar days', () => {
+  const numbers = { allocationOere: 260000, carriedInOere: 40000, remainingOere: 60000 };
+  assert.equal(monthlySpendingPace(numbers, '2026-11-10'), 'ahead-of-pace');
+  assert.equal(monthlySpendingPace(numbers, '2026-11-24'), 'on-pace');
+  assert.equal(monthlySpendingPace(numbers, '2026-11-28'), 'on-pace');
+  assert.equal(
+    monthlySpendingPace({ ...numbers, remainingOere: 59999 }, '2026-11-24'),
+    'ahead-of-pace',
+  );
+  assert.equal(
+    monthlySpendingPace({ ...numbers, remainingOere: 0 }, '2026-11-29'),
+    'ahead-of-pace',
+  );
+  assert.equal(monthlySpendingPace({ ...numbers, remainingOere: 0 }, '2026-11-30'), 'on-pace');
+  assert.equal(monthlySpendingPace({ ...numbers, remainingOere: -1 }, '2026-11-30'), 'over-budget');
+  assert.equal(
+    monthlySpendingPace({ allocationOere: 0, carriedInOere: 0, remainingOere: 0 }, '2026-11-30'),
+    'unavailable',
+  );
 });

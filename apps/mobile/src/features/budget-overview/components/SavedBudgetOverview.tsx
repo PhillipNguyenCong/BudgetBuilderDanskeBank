@@ -1,4 +1,4 @@
-import { isHistorical } from './budgetMonth';
+import { hasActivityCoverage } from './budgetMonth';
 import type { Budget } from '@budget-builder/contracts';
 import type { ComponentRef, RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -33,14 +33,14 @@ export function SavedBudgetOverview({
   onOpenActivity?: ((budgetId: string) => void) | undefined;
 }) {
   const summary = spending.status === 'ready' ? spending.data : undefined;
-  const historical = !!summary && isHistorical(summary);
+  const hasActivity = !!summary && hasActivityCoverage(summary);
   return (
     <View style={styles.content}>
       <View style={styles.dashboard}>
         <SavedBudgetHeading budget={budget} focusTarget={headingFocusTarget} />
         {spending.status === 'ready' ? (
           <>
-            <SpendingProgress summary={spending.data} />
+            <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
             {spending.error ? (
               <AppText accessibilityRole="alert">
                 Spending refresh failed. Showing the last loaded snapshot. {spending.error}
@@ -62,7 +62,7 @@ export function SavedBudgetOverview({
         <AllocationDashboard
           budget={budget}
           summary={summary}
-          historical={historical}
+          hasActivity={hasActivity}
           onOpenPot={onOpenPot}
         />
       </View>
@@ -73,6 +73,8 @@ export function SavedBudgetOverview({
           onRefresh={onRetrySpending}
           refreshing={spending.refreshing}
           refreshError={spending.error}
+          showAccount={false}
+          showActivityDate
         />
       ) : null}
       {summary?.undatedReviewCount ? (
@@ -92,7 +94,7 @@ export function SavedBudgetOverview({
       ) : (
         <View style={styles.content}>
           <AppText variant="heading" accessibilityRole="header">
-            Account transactions
+            Latest account transactions
           </AppText>
           <AppText>
             {spending.status === 'loading' ? 'Loading transactions…' : 'Transactions unavailable.'}

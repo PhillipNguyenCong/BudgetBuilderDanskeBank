@@ -62,7 +62,7 @@ it('US-06/10: an unavailable selection offers explicit selection without opening
       'The selected budget is unavailable. Choose one of your saved budgets above.',
     ),
   ).toBeVisible();
-  expect(screen.queryByText('Left after bills and savings')).toBeNull();
+  expect(screen.queryByText('Overall daily spending guide')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Choose budget' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'My budget' }));
   expect(callbacks.onSelect).toHaveBeenCalledWith('one');
@@ -94,7 +94,7 @@ it('US-06: shows source snapshot guides and preserves the saved plan on independ
   expect(screen.getAllByText('24.000 kr.')[0]!).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Retry spending' }));
   expect(await screen.findByRole('button', { name: 'View Monthly salary details' })).toBeVisible();
-  expect(screen.getByText('2.800 kr.')).toBeVisible();
+  expect(screen.getByText('2.800 kr. left this month')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Budget details' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Refresh budgets' })).toBeNull();
 });
@@ -121,6 +121,10 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
     ...spendingSummary(saved),
     sourceSnapshotDate: '2026-10-15',
     availableMonths: ['2026-09', '2026-10'],
+    quality: {
+      ...spendingSummary(saved).quality,
+      coverage: { from: '2026-09-01', to: '2026-10-15', completeMonths: 1 },
+    },
   };
   const loadSpending = jest.fn(async (_id: string, _signal?: AbortSignal, month?: string) =>
     month === '2026-09'
@@ -164,7 +168,7 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
       onOpenBudgetLog={onOpenBudgetLog}
     />,
   );
-  expect(await screen.findByText('Left after bills and savings')).toBeVisible();
+  expect(await screen.findByText('Overall daily spending guide')).toBeVisible();
   expect(screen.queryByText('Historical view · Current plan applied')).toBeNull();
 });
 
@@ -191,7 +195,7 @@ it('keeps the last spending snapshot on refresh failure and updates both amounts
     .mockRejectedValueOnce(new Error('Offline.'))
     .mockResolvedValueOnce({
       ...first,
-      overall: { ...first.overall, remainingOere: 250000, weeklyGuideDkk: 1029 },
+      overall: { ...first.overall, remainingOere: 250000, dailyGuideDkk: 147 },
     });
   await render(
     <BudgetHomeScreen {...callbacks} load={async () => [saved]} loadSpending={loadSpending} />,
@@ -204,10 +208,9 @@ it('keeps the last spending snapshot on refresh failure and updates both amounts
   expect(details().getByText('Demo data as of 2026-10-15')).toBeVisible();
   await fireEvent.press(details().getByRole('button', { name: 'Refresh spending' }));
   expect(await details().findByText('2.500 kr.')).toBeVisible();
-  expect(details().getByText('About 1.029 kr. for the next 7 days')).toBeVisible();
   await fireEvent.press(details().getByRole('button', { name: 'Close' }));
-  expect(screen.getByText('2.500 kr.')).toBeVisible();
-  expect(screen.queryByText(/for the next/)).toBeNull();
+  expect(screen.getByText('2.500 kr. left this month')).toBeVisible();
+  expect(screen.getByText('About 147 kr.')).toBeVisible();
 });
 
 it('replaces the spending figures when switching between independent budgets', async () => {
@@ -222,7 +225,7 @@ it('replaces the spending figures when switching between independent budgets', a
   const loadSpending = async (id: string) => {
     const data = spendingSummary(id === saved.id ? saved : second);
     if (id === second.id)
-      data.overall = { ...data.overall, remainingOere: 680000, weeklyGuideDkk: 2800 };
+      data.overall = { ...data.overall, remainingOere: 680000, dailyGuideDkk: 400 };
     return data;
   };
   const view = await render(
@@ -233,7 +236,7 @@ it('replaces the spending figures when switching between independent budgets', a
       loadSpending={loadSpending}
     />,
   );
-  await screen.findByText('Left after bills and savings');
+  await screen.findByText('Overall daily spending guide');
   await view.rerender(
     <BudgetHomeScreen
       {...callbacks}
@@ -242,7 +245,7 @@ it('replaces the spending figures when switching between independent budgets', a
       loadSpending={loadSpending}
     />,
   );
-  expect(await screen.findByText('6.800 kr.')).toBeVisible();
-  expect(screen.queryByText(/for the next/)).toBeNull();
-  expect(screen.queryByText('2.800 kr.')).toBeNull();
+  expect(await screen.findByText('6.800 kr. left this month')).toBeVisible();
+  expect(screen.getByText('About 400 kr.')).toBeVisible();
+  expect(screen.queryByText('2.800 kr. left this month')).toBeNull();
 });

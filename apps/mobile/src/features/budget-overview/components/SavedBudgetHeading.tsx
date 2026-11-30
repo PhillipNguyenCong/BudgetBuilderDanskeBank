@@ -18,7 +18,7 @@ export function SavedBudgetHeading({
         accessibilityRole="header"
         accessibilityLabel={budget.plan.name}
       >
-        <AppText variant="title" style={{ textAlign: 'center' }}>
+        <AppText variant="heading" style={{ textAlign: 'center' }}>
           {budget.plan.name}
         </AppText>
       </View>

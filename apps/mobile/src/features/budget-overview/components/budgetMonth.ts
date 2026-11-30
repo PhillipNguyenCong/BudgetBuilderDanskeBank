@@ -18,7 +18,38 @@ export const creationMonth = (createdAt: string) => {
   return `${parts.find((part) => part.type === 'year')!.value}-${parts.find((part) => part.type === 'month')!.value}`;
 };
 
-export function outsideActivityCoverage({ month, quality }: SpendingSummary): boolean {
+function outsideActivityCoverage({ month, quality }: SpendingSummary): boolean {
   const { from, to } = quality.coverage;
   return (to !== null && to.slice(0, 7) < month) || (from !== null && from.slice(0, 7) > month);
+}
+
+const shortDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export function budgetDateLabel(date: string): string {
+  return shortDate.format(new Date(`${date}T00:00:00Z`));
+}
+
+export function hasActivityCoverage(summary: SpendingSummary): boolean {
+  const { from, to } = summary.quality.coverage;
+  return (
+    from !== null &&
+    to !== null &&
+    from <= summary.snapshotDate &&
+    !outsideActivityCoverage(summary)
+  );
+}
+
+export function activityCoverageMessage(summary: SpendingSummary): string {
+  const { to } = summary.quality.coverage;
+  const period = monthLabel(summary.month);
+  if (to && to.slice(0, 7) < summary.month)
+    return `No activity data for ${period}. Latest coverage ends ${budgetDateLabel(to)}.`;
+  return outsideActivityCoverage(summary)
+    ? `No activity data for ${period}.`
+    : `Activity coverage could not be confirmed for ${period}.`;
 }

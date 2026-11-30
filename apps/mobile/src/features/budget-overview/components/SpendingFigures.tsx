@@ -6,23 +6,15 @@ import { AppText } from '../../../foundation/components/AppText';
 import { Card } from '../../../foundation/components/Card';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk } from '../../budget-shared';
-export const formatGuideDkk = (amount: number) =>
-  `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} kr.`;
-export function guideWindow(daysRemaining: number) {
-  const days = Math.min(7, daysRemaining);
-  return `${days} ${days === 1 ? 'day' : 'days'}`;
-}
-export function weeklyGuide(amount: number, daysRemaining: number) {
-  const period = daysRemaining === 1 ? 'today' : `the next ${guideWindow(daysRemaining)}`;
-  return `About ${formatGuideDkk(amount)} for ${period}`;
-}
+import { dailyGuide, weeklyGuide } from './spendingGuide';
+
 export function SpendingFigures({
   numbers,
   daysRemaining,
   breakdown = false,
   kind = 'SPENDING',
   historicalMonth,
-  weeklyPlanDkk,
+  preferredGuide = 'weekly',
   showActivityGuide = true,
 }: {
   numbers: SpendingNumbers;
@@ -30,10 +22,13 @@ export function SpendingFigures({
   breakdown?: boolean;
   kind?: 'SPENDING' | 'FIXED_EXPENSE';
   historicalMonth?: string | undefined;
-  weeklyPlanDkk?: number | undefined;
+  preferredGuide?: 'daily' | 'weekly';
   showActivityGuide?: boolean;
 }) {
   const status = kind === 'FIXED_EXPENSE' ? billStatus(numbers) : undefined;
+  const daily = dailyGuide(numbers.dailyGuideDkk);
+  const weekly = weeklyGuide(numbers.weeklyGuideDkk, daysRemaining);
+  const [primary, secondary] = preferredGuide === 'daily' ? [daily, weekly] : [weekly, daily];
   const available =
     numbers.remainingOere === null
       ? null
@@ -60,21 +55,11 @@ export function SpendingFigures({
         {numbers.overspentOere !== null && numbers.overspentOere > 0 ? (
           <AppText variant="label">{formatDkk(numbers.overspentOere)} over your allowance</AppText>
         ) : null}
-        {weeklyPlanDkk !== undefined && !historicalMonth ? (
-          <AppText variant="label">Weekly plan · About {formatGuideDkk(weeklyPlanDkk)}</AppText>
-        ) : null}
         {kind === 'SPENDING' && !historicalMonth && showActivityGuide ? (
           <>
-            <AppText variant="label">
-              {numbers.weeklyGuideDkk === null
-                ? 'Weekly guide unavailable'
-                : weeklyGuide(numbers.weeklyGuideDkk, daysRemaining)}
-            </AppText>
+            <AppText variant="label">{primary}</AppText>
             <AppText>
-              {numbers.dailyGuideDkk === null
-                ? 'Daily guide unavailable'
-                : `About ${formatGuideDkk(numbers.dailyGuideDkk)} per day`}{' '}
-              · {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
+              {secondary} · {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
             </AppText>
           </>
         ) : null}

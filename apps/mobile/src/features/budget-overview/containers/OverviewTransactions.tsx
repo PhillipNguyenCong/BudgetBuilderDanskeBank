@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { Button } from '../../../foundation/components/Button';
 import { colors, spacing } from '../../../foundation/theme/theme';
-import { isHistorical, monthLabel } from '../components/budgetMonth';
+import { budgetDateLabel, isHistorical, monthLabel } from '../components/budgetMonth';
 import { useBudgetActivity } from '../hooks/useBudgetActivity';
 import { transactionAmount } from '../components/ActivityList';
 
@@ -28,9 +28,17 @@ export function OverviewTransactions({
   );
   return (
     <View style={styles.section}>
-      <AppText variant="heading" accessibilityRole="header">
-        {historical ? `Transactions · ${monthLabel(summary.month)}` : 'Account transactions'}
-      </AppText>
+      <View style={styles.heading}>
+        <AppText variant="heading" accessibilityRole="header">
+          {historical
+            ? `Transactions · ${monthLabel(summary.month)}`
+            : 'Latest account transactions'}
+        </AppText>
+        <AppText variant="small" style={styles.account}>
+          {summary.account.name}
+          {summary.account.maskedIdentifier ? ` · ${summary.account.maskedIdentifier}` : ''}
+        </AppText>
+      </View>
       {activity.items.map(({ transaction }) => (
         <View key={transaction.id} accessible style={styles.row}>
           <View style={styles.description}>
@@ -38,7 +46,7 @@ export function OverviewTransactions({
               {transaction.text || transaction.counterparty || 'Transaction'}
             </AppText>
             <AppText variant="small">
-              {transaction.date ?? 'Date unknown'} ·{' '}
+              {transaction.date ? budgetDateLabel(transaction.date) : 'Date unknown'} ·{' '}
               {transaction.status === 'UNKNOWN'
                 ? 'Status unknown'
                 : transaction.status.toLowerCase()}
@@ -85,6 +93,8 @@ export function OverviewTransactions({
 }
 const styles = StyleSheet.create({
   section: { gap: spacing.medium },
+  heading: { gap: spacing.small },
+  account: { color: colors.muted },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

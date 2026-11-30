@@ -1,5 +1,8 @@
-import { plannedWeeklyDkk } from '@budget-builder/budget-core/allocations';
-import { isHistorical, outsideActivityCoverage } from '../components/budgetMonth';
+import {
+  activityCoverageMessage,
+  hasActivityCoverage,
+  isHistorical,
+} from '../components/budgetMonth';
 import type { ClassifiedTransaction } from '@budget-builder/contracts';
 import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -12,6 +15,7 @@ import { useBudgetActivity } from '../hooks/useBudgetActivity';
 import { ActivityList } from '../components/ActivityList';
 import { SnapshotNotice } from '../components/SnapshotNotice';
 import { SpendingFigures } from '../components/SpendingFigures';
+import { plannedSpendingGuide } from '../components/spendingGuide';
 import { SavedPotDetails } from '../components/SavedPotDetails';
 import { TransactionCorrection } from '../containers/TransactionCorrection';
 import { getBudgetActivity, getSpendingSummary } from '../api';
@@ -59,13 +63,16 @@ export function BudgetActivityScreen({
   const numbers =
     data?.pots.find((p) => p.potId === potId)?.numbers ??
     data?.fixedExpenses.find((p) => p.potId === potId)?.numbers;
-  const weeklyPlanDkk =
+  const hasActivity = !!data && hasActivityCoverage(data);
+  const daily = widget?.type === 'SPENDING' && widget.purpose === 'GROCERIES';
+  const allocation = data?.budget.totals.pots.find((pot) => pot.id === potId)?.allocationOere;
+  const plannedGuide =
     widget?.type === 'SPENDING' &&
     widget.purpose !== undefined &&
-    numbers &&
+    allocation !== undefined &&
     data &&
     !isHistorical(data)
-      ? plannedWeeklyDkk(numbers.allocationOere, data.month)
+      ? plannedSpendingGuide(allocation, data.month, daily)
       : undefined;
   const invalidPot = !!data && !!potId && !widget;
   function restoreFocus() {
@@ -113,25 +120,29 @@ export function BudgetActivityScreen({
           {summary.state.status === 'ready' && summary.state.refreshing ? (
             <AppText>Refreshing spending…</AppText>
           ) : null}
-          {numbers ? (
+          {numbers && hasActivity ? (
             <SpendingFigures
               numbers={numbers}
               daysRemaining={data.daysRemaining}
               breakdown
-              weeklyPlanDkk={weeklyPlanDkk}
-              showActivityGuide={weeklyPlanDkk === undefined || !outsideActivityCoverage(data)}
+              preferredGuide={daily ? 'daily' : 'weekly'}
               historicalMonth={isHistorical(data) ? data.month : undefined}
               kind={widget?.type === 'FIXED_EXPENSE' ? 'FIXED_EXPENSE' : 'SPENDING'}
             />
+          ) : numbers || plannedGuide ? (
+            <>
+              {!hasActivity ? <AppText>{activityCoverageMessage(data)}</AppText> : null}
+              {plannedGuide ? (
+                <AppText variant="label">
+                  {plannedGuide.label} · {plannedGuide.text}
+                </AppText>
+              ) : null}
+            </>
           ) : null}
           {widget ? (
             <SavedPotDetails
               widget={widget}
-              allocationOere={
-                widget.type === 'INCOME'
-                  ? data.budget.totals.incomeOere
-                  : data.budget.totals.pots.find((p) => p.id === widget.id)?.allocationOere
-              }
+              allocationOere={widget.type === 'INCOME' ? data.budget.totals.incomeOere : allocation}
               pots={data.budget.plan.pots}
             />
           ) : null}

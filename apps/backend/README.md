@@ -16,6 +16,8 @@ The server listens on http://127.0.0.1:3001. Without configuration it uses an in
 
 To use your approved synthetic file, set `BANK_DATA_FILE` to its absolute local path in ignored `apps/backend/.env`. The file is loaded and normalized once, on first access. Restart to reload it. `DATA_AS_OF` can explicitly override the dataset metadata cutoff. Neither path nor raw payload is returned to clients or logged. The supplied file was approved as synthetic/cloud-permitted, but has not been uploaded or committed.
 
+To extend the approved September 2026 demo export for November testing, point `BANK_DATA_FILE` at the original and run `node --env-file=apps/backend/.env scripts/extend-demo-activity.mjs apps/backend/.env.demo-data.json` from the repository root. The command writes a new ignored file with 36 additional synthetic records and preserves the source account and records. Point `BANK_DATA_FILE` at the generated file and restart to load it. Restarting a memory-backed server clears its saved budgets.
+
 ```dotenv
 BUDGET_STORAGE=memory
 # BANK_DATA_FILE=/absolute/path/to/approved-demo-data.json

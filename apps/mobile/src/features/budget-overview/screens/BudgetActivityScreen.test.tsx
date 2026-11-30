@@ -2,6 +2,36 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { activityItem, spendingSummary } from '../../../tests/spendingFixtures';
 import * as api from '../api';
 import { BudgetActivityScreen } from './BudgetActivityScreen';
+
+it('puts the daily Groceries guide first and keeps the weekly guide in covered details', async () => {
+  const summary = spendingSummary();
+  const pot = summary.budget.plan.pots.find((item) => item.type === 'SPENDING')!;
+  if (pot.type !== 'SPENDING') throw new Error('Expected a spending pot');
+  pot.purpose = 'GROCERIES';
+  await render(
+    <BudgetActivityScreen
+      budgetId={summary.budget.id}
+      potId={pot.id}
+      onBack={jest.fn()}
+      onOpenActivity={jest.fn()}
+      loadSummary={async () => summary}
+      loadActivity={async () => ({
+        budgetRevision: 1,
+        snapshotVersion: summary.snapshotVersion,
+        snapshotDate: summary.snapshotDate,
+        items: [],
+        page: { limit: 25, offset: 0, total: 0, hasMore: false },
+      })}
+    />,
+  );
+  await screen.findByText('About 165 kr. per day');
+  const guides = screen.getAllByText(/^About (165|1\.153) kr\./);
+  expect(guides.map((guide) => [guide.props.children].flat().join(''))).toEqual([
+    'About 165 kr. per day',
+    'About 1.153 kr. for the next 7 days · 17 days remaining',
+  ]);
+});
+
 it('US-06: pot breakdown and linked transactions refresh after a correction', async () => {
   let corrected = false;
   const initial = spendingSummary();

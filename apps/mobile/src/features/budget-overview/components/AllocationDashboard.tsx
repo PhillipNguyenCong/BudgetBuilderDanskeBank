@@ -1,20 +1,21 @@
-import { plannedWeeklyDkk } from '@budget-builder/budget-core/allocations';
 import type { Budget, SpendingSummary } from '@budget-builder/contracts';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk, WidgetIcon, widgetColor } from '../../budget-shared';
-import { formatGuideDkk } from './SpendingFigures';
+import { dailyGuide, plannedSpendingGuide, weeklyGuide } from './spendingGuide';
+import { isHistorical } from './budgetMonth';
+import { spendingShareLeft } from './spendingShare';
 
 export function AllocationDashboard({
   budget,
   summary,
-  historical,
+  hasActivity,
   onOpenPot,
 }: {
   budget: Budget;
   summary: SpendingSummary | undefined;
-  historical: boolean;
+  hasActivity: boolean;
   onOpenPot: ((budgetId: string, potId: string) => void) | undefined;
 }) {
   const { fontScale, width } = useWindowDimensions();
@@ -30,111 +31,181 @@ export function AllocationDashboard({
     amount: incomeOere,
     purpose: undefined,
   };
-  const twoColumns = width >= 320 && fontScale <= 1.25;
-
-  function renderCard({ id, name, type, amount, purpose }: (typeof pots)[number] | typeof income) {
-    const spending = type === 'SPENDING';
-    const compact = type === 'INCOME' || type === 'FIXED_EXPENSE';
-    const palette = widgetColor(type, purpose);
-    const value = amount === undefined ? 'Amount unavailable' : formatDkk(amount);
-    const weeklyPlan =
-      purpose !== undefined && summary && !historical && amount !== undefined
-        ? formatGuideDkk(plannedWeeklyDkk(amount, summary.month))
-        : undefined;
-    return (
-      <Pressable
-        key={id}
-        accessibilityRole="button"
-        accessibilityLabel={`View ${name} details`}
-        accessibilityValue={{
-          text: [weeklyPlan && `Weekly plan, about ${weeklyPlan}`, `${value}, planned per month`]
-            .filter(Boolean)
-            .join('. '),
-        }}
-        onPress={() => onOpenPot?.(budget.id, id)}
-        style={({ pressed }) => [
-          styles.row,
-          spending && styles.spending,
-          compact && twoColumns && styles.compact,
-          { backgroundColor: palette.background, opacity: pressed ? 0.75 : 1 },
-        ]}
-      >
-        <WidgetIcon type={type} purpose={purpose} />
-        <View
-          style={[
-            styles.rowContent,
-            fontScale > 1.25 && styles.stacked,
-            spending && styles.spendingContent,
-            compact && twoColumns && styles.compactContent,
-          ]}
-        >
-          <AppText variant="label">{name}</AppText>
-          <AppText variant={spending ? 'heading' : 'label'} style={styles.value}>
-            {weeklyPlan ? `≈ ${weeklyPlan}/week` : value}
-          </AppText>
-          {weeklyPlan ? (
-            <AppText variant="small" style={styles.secondary}>
-              Monthly plan · {value}
-            </AppText>
-          ) : null}
-        </View>
-      </Pressable>
-    );
-  }
+  const twoColumns = width >= 360 && fontScale <= 1.25;
+  const historical = !!summary && isHistorical(summary);
 
   return (
     <View style={styles.stack}>
-      {pots.filter(({ type }) => type === 'SPENDING').map(renderCard)}
-      <View style={twoColumns ? styles.columns : styles.stack}>
-        {renderCard(income)}
-        {pots.filter(({ type }) => type === 'FIXED_EXPENSE').map(renderCard)}
+      {pots
+        .filter(({ type }) => type === 'SPENDING')
+        .map(({ id, name, amount, purpose }) => {
+          const numbers = hasActivity
+            ? summary?.pots.find((pot) => pot.potId === id)?.numbers
+            : undefined;
+          const fraction = numbers ? spendingShareLeft(numbers) : null;
+          const palette = widgetColor('SPENDING', purpose);
+          const daily = purpose === 'GROCERIES';
+          const allocation = amount === undefined ? 'Amount unavailable' : formatDkk(amount);
+          const value = numbers
+            ? numbers.overspentOere > 0
+              ? `${formatDkk(numbers.overspentOere)} over allowance`
+              : `${formatDkk(numbers.remainingOere)} ${purpose && !historical ? 'left this month' : 'left'}`
+            : amount === undefined
+              ? allocation
+              : `${allocation} planned per month`;
+          const planned =
+            summary && !historical && !numbers && amount !== undefined
+              ? plannedSpendingGuide(amount, summary.month, daily)
+              : undefined;
+          const period =
+            summary && !historical && numbers
+              ? daily
+                ? dailyGuide(numbers.dailyGuideDkk)
+                : weeklyGuide(numbers.weeklyGuideDkk, summary.daysRemaining)
+              : planned?.text;
+          const guideFirst = purpose !== undefined && period !== undefined;
+          const headline = guideFirst ? period : value;
+          const planLabel = guideFirst ? planned?.label : undefined;
+          const supporting = guideFirst
+            ? value
+            : planned
+              ? `${planned.label} · ${planned.text}`
+              : period;
+          const provisional = numbers?.limitations.length ? 'Provisional' : undefined;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${name} details`}
+              accessibilityValue={{
+                text: [
+                  planLabel,
+                  headline,
+                  supporting,
+                  provisional,
+                  fraction !== null && `${Math.round(fraction * 100)}% of monthly allowance left`,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              }}
+              onPress={() => onOpenPot?.(budget.id, id)}
+              style={({ pressed }) => [
+                styles.spending,
+                { backgroundColor: palette.background, opacity: pressed ? 0.75 : 1 },
+              ]}
+            >
+              <WidgetIcon type="SPENDING" purpose={purpose} />
+              <View style={styles.spendingContent}>
+                <AppText variant="label">{name}</AppText>
+                {planLabel ? <AppText variant="small">{planLabel}</AppText> : null}
+                <AppText variant="heading" style={styles.value}>
+                  {headline}
+                </AppText>
+                {supporting ? <AppText variant="small">{supporting}</AppText> : null}
+                {provisional ? <AppText variant="small">{provisional}</AppText> : null}
+                {fraction !== null ? (
+                  <View
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={styles.track}
+                  >
+                    <View
+                      style={{
+                        width: `${fraction * 100}%`,
+                        height: '100%',
+                        backgroundColor: palette.accent,
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      <View style={styles.plan}>
+        <AppText variant="label" accessibilityRole="header">
+          Monthly plan
+        </AppText>
+        <View style={twoColumns ? styles.columns : styles.stack}>
+          {[
+            income,
+            ...pots.filter(({ type }) => type === 'FIXED_EXPENSE'),
+            ...pots.filter(({ type }) => type === 'SAVINGS'),
+          ].map(({ id, name, type, amount }) => {
+            const value = amount === undefined ? 'Amount unavailable' : formatDkk(amount);
+            const compact = twoColumns && (type === 'INCOME' || type === 'FIXED_EXPENSE');
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={`View ${name} details`}
+                accessibilityValue={{ text: `${value}, planned per month` }}
+                onPress={() => onOpenPot?.(budget.id, id)}
+                style={({ pressed }) => [
+                  styles.planRow,
+                  compact && styles.compact,
+                  { opacity: pressed ? 0.75 : 1 },
+                ]}
+              >
+                <WidgetIcon type={type} />
+                <View style={styles.planValue}>
+                  <AppText variant="small" style={styles.secondary}>
+                    {name}
+                  </AppText>
+                  <AppText variant="label" style={styles.value}>
+                    {value}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {unallocatedOere > 0 ? (
+          <AppText variant="small">Unallocated · {formatDkk(unallocatedOere)}</AppText>
+        ) : null}
       </View>
-      {pots.filter(({ type }) => type === 'SAVINGS').map(renderCard)}
-      {unallocatedOere > 0 ? (
-        <AppText variant="small">Unallocated · {formatDkk(unallocatedOere)}</AppText>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.medium },
+  plan: { gap: spacing.medium, marginTop: spacing.small },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.medium },
   compact: {
     flexBasis: '46%',
     flexGrow: 1,
-    maxWidth: '49%',
+    maxWidth: '50%',
     flexDirection: 'column',
     alignItems: 'flex-start',
-    padding: spacing.medium,
-    gap: spacing.small,
   },
-  compactContent: {
-    flex: 0,
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 0,
-  },
-  spending: { padding: spacing.large, alignItems: 'flex-start', gap: spacing.medium },
-  spendingContent: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.small },
-  secondary: { color: colors.muted },
-  row: {
+  planRow: {
+    width: '100%',
     minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    padding: spacing.medium,
+    borderRadius: 16,
+    gap: spacing.medium,
+  },
+  planValue: { flexShrink: 1 },
+  spending: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.medium,
+    padding: spacing.large,
     borderRadius: 20,
-    padding: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
   },
-  rowContent: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
+  spendingContent: { flex: 1, gap: spacing.small },
+  track: {
+    backgroundColor: colors.white,
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: spacing.small,
   },
-  stacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  value: {
-    fontVariant: ['tabular-nums'],
-  },
+  secondary: { color: colors.muted },
+  value: { fontVariant: ['tabular-nums'] },
 });
