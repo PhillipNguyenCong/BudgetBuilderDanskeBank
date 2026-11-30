@@ -31,18 +31,23 @@ export function AllocationDashboard({
     amount: incomeOere,
     purpose: undefined,
   };
-  const twoColumns = width >= 360 && fontScale <= 1.25;
   const historical = !!summary && isHistorical(summary);
+  const twoColumns = !historical && width >= 360 && fontScale <= 1.25;
+  const spendingPots = pots.filter(({ type }) => type === 'SPENDING');
 
   return (
     <View style={styles.stack}>
-      {pots
-        .filter(({ type }) => type === 'SPENDING')
-        .map(({ id, name, amount, purpose }) => {
+      {historical && spendingPots.length > 0 ? (
+        <AppText variant="label" accessibilityRole="header">
+          Spending pots
+        </AppText>
+      ) : null}
+      <View style={historical ? styles.recapList : styles.stack}>
+        {spendingPots.map(({ id, name, amount, purpose }, index) => {
           const numbers = hasActivity
             ? summary?.pots.find((pot) => pot.potId === id)?.numbers
             : undefined;
-          const fraction = numbers ? spendingShareLeft(numbers) : null;
+          const fraction = numbers && !historical ? spendingShareLeft(numbers) : null;
           const palette = widgetColor('SPENDING', purpose);
           const daily = purpose === 'GROCERIES';
           const allocation = amount === undefined ? 'Amount unavailable' : formatDkk(amount);
@@ -58,7 +63,7 @@ export function AllocationDashboard({
               ? plannedSpendingGuide(amount, summary.month, daily)
               : undefined;
           const period =
-            summary && !historical && numbers
+            summary && !historical && numbers && summary.daysRemaining > 1
               ? daily
                 ? dailyGuide(numbers.dailyGuideDkk)
                 : weeklyGuide(numbers.weeklyGuideDkk, summary.daysRemaining)
@@ -89,16 +94,21 @@ export function AllocationDashboard({
                   .join(' · '),
               }}
               onPress={() => onOpenPot?.(budget.id, id)}
-              style={({ pressed }) => [
-                styles.spending,
-                { backgroundColor: palette.background, opacity: pressed ? 0.75 : 1 },
-              ]}
+              style={({ pressed }) =>
+                historical
+                  ? [styles.recapRow, index > 0 && styles.recapDivider, pressed && styles.pressed]
+                  : [
+                      styles.spending,
+                      { backgroundColor: palette.background },
+                      pressed && styles.pressed,
+                    ]
+              }
             >
               <WidgetIcon type="SPENDING" purpose={purpose} />
               <View style={styles.spendingContent}>
                 <AppText variant="label">{name}</AppText>
                 {planLabel ? <AppText variant="small">{planLabel}</AppText> : null}
-                <AppText variant="heading" style={styles.value}>
+                <AppText variant={historical ? 'body' : 'heading'} style={styles.value}>
                   {headline}
                 </AppText>
                 {supporting ? <AppText variant="small">{supporting}</AppText> : null}
@@ -123,6 +133,7 @@ export function AllocationDashboard({
             </Pressable>
           );
         })}
+      </View>
       <View style={styles.plan}>
         <AppText variant="label" accessibilityRole="header">
           Monthly plan
@@ -199,6 +210,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   spendingContent: { flex: 1, gap: spacing.small },
+  recapList: { backgroundColor: colors.white, borderRadius: 16, paddingHorizontal: spacing.medium },
+  recapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.medium,
+    paddingVertical: spacing.medium,
+  },
+  recapDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  pressed: { opacity: 0.75 },
   track: {
     backgroundColor: colors.white,
     height: 5,

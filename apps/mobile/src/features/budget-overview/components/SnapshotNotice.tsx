@@ -3,8 +3,11 @@ import {
   budgetDateLabel,
   hasActivityCoverage,
   isHistorical,
+  monthLabel,
 } from './budgetMonth';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Card } from '../../../foundation/components/Card';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { Button } from '../../../foundation/components/Button';
 import { ReadMore } from '../../../foundation/components/ReadMore';
@@ -29,6 +32,8 @@ export function SnapshotNotice({
   showAccount?: boolean;
   showActivityDate?: boolean;
 }) {
+  const [showExplanation, setShowExplanation] = useState(false);
+  const historical = isHistorical(summary);
   const hasActivity = hasActivityCoverage(summary);
   const { snapshotDate, quality } = summary;
   const coverageEnd = quality.coverage.to;
@@ -41,7 +46,7 @@ export function SnapshotNotice({
           {summary.account.maskedIdentifier ? ` · ${summary.account.maskedIdentifier}` : ''}
         </AppText>
       ) : null}
-      {isHistorical(summary) ? (
+      {historical ? (
         <AppText variant="small">Historical view · Current plan applied</AppText>
       ) : null}
       {showActivityDate && hasActivity ? (
@@ -64,81 +69,120 @@ export function SnapshotNotice({
         </>
       ) : null}
       <ReadMore title="About this budget" label="Budget details">
-        <AppText>Demo data as of {summary.sourceSnapshotDate ?? summary.snapshotDate}</AppText>
-        {onRefresh ? (
-          <Button
-            label={refreshing ? 'Refreshing…' : 'Refresh spending'}
-            onPress={onRefresh}
-            disabled={!!refreshing}
-            variant="secondary"
-          />
-        ) : null}
-        {refreshError ? (
-          <AppText accessibilityRole="alert">
-            Spending refresh failed. Showing the last loaded snapshot. {refreshError}
-          </AppText>
-        ) : null}
-        {onOpenActivity ? (
-          <Button label="View monthly transactions" onPress={onOpenActivity} variant="secondary" />
-        ) : null}
+        <AppText variant="label">{monthLabel(summary.month)}</AppText>
         {hasActivity ? (
           <SpendingFigures
             numbers={summary.overall}
             daysRemaining={summary.daysRemaining}
             showActivityGuide={false}
-            historicalMonth={isHistorical(summary) ? summary.month : undefined}
+            historicalMonth={historical ? summary.month : undefined}
           />
         ) : (
-          <>
+          <Card style={styles.card}>
+            <AppText variant="label">Planned everyday spending</AppText>
+            <AppText variant="title">{formatDkk(summary.overall.allocationOere)}</AppText>
             <AppText>{activityCoverageMessage(summary)}</AppText>
-            <AppText>
-              Planned everyday spending · {formatDkk(summary.overall.allocationOere)}
-            </AppText>
-          </>
+          </Card>
         )}
-        <AppText variant="small">
-          Source coverage: {summary.quality.coverage.from ?? 'unknown start'} to{' '}
-          {summary.quality.coverage.to ?? 'unknown end'}.
-        </AppText>
-        <AppText variant="small">
-          Current plan applied to {summary.month}; this is a reconstructed view, not a closed
-          monthly result. Zero opening carry-in is configured for this demonstration; rollover has
-          not been applied. Source data refreshes only when the backend restarts.
-        </AppText>
-        {summary.defaultSpendingPotId ? (
+        {onOpenActivity ? (
+          <Button label="View monthly transactions" onPress={onOpenActivity} />
+        ) : null}
+        <Card style={styles.card}>
+          <AppText variant="label" accessibilityRole="header">
+            Activity data
+          </AppText>
           <AppText variant="small">
-            Unmatched spending defaults to{' '}
-            {summary.budget.plan.pots.find((p) => p.id === summary.defaultSpendingPotId)?.name}.
-            Automatic classifications can be corrected.
+            Demo data as of {budgetDateLabel(summary.sourceSnapshotDate ?? snapshotDate)}
           </AppText>
-        ) : null}
-        <AppText>
-          Pots divide your account money without making transfers. Planned allocations and spending
-          guidance are not bank balances or card limits.
-        </AppText>
-        <AppText>
-          Remaining = allocation + carried in − booked − pending − unconfirmed. Confirmed refunds
-          restore the selected pot.
-        </AppText>
-        {hasActivity && !isHistorical(summary) ? (
-          <AppText>
-            Spending pace compares spending and known commitments with the share of your monthly
-            allowance for the days elapsed through the snapshot date.
+          <AppText variant="small">
+            Source coverage:{' '}
+            {quality.coverage.from ? budgetDateLabel(quality.coverage.from) : 'unknown start'} to{' '}
+            {coverageEnd ? budgetDateLabel(coverageEnd) : 'unknown end'}.
           </AppText>
-        ) : null}
-        <AppText>
-          Bill amounts are per payment; monthly equivalents are planning allocations, not additional
-          payments. Payment scheduling, cash-flow forecasts, accumulated balances and month-end
-          processing are not available yet.
-        </AppText>
-        <AppText>Last saved: {summary.budget.updatedAt.slice(0, 10)}</AppText>
-        {summary.retainedCorrectionCount > 0 ? (
-          <AppText>
-            {summary.retainedCorrectionCount} earlier corrections are retained for source records
-            that changed or are no longer present.
-          </AppText>
-        ) : null}
+          {historical ? (
+            <AppText variant="small">This recap uses your current plan.</AppText>
+          ) : null}
+          {refreshError ? (
+            <AppText accessibilityRole="alert">
+              Spending refresh failed. Showing the last loaded snapshot. {refreshError}
+            </AppText>
+          ) : null}
+          {onRefresh ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!refreshing }}
+              disabled={!!refreshing}
+              onPress={onRefresh}
+              style={styles.action}
+            >
+              <AppText variant="label" style={styles.link}>
+                {refreshing ? 'Refreshing…' : 'Refresh spending'}
+              </AppText>
+            </Pressable>
+          ) : null}
+        </Card>
+        <Card style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="How spending is calculated"
+            accessibilityState={{ expanded: showExplanation }}
+            onPress={() => setShowExplanation((open) => !open)}
+            style={styles.disclosure}
+          >
+            <AppText variant="label">How spending is calculated</AppText>
+            <AppText accessibilityElementsHidden importantForAccessibility="no" style={styles.link}>
+              {showExplanation ? '−' : '+'}
+            </AppText>
+          </Pressable>
+          {showExplanation ? (
+            <View style={styles.explanation}>
+              <AppText variant="small">
+                We subtract booked, pending and unconfirmed spending from your monthly allowance,
+                including anything carried in. Confirmed refunds restore money to the pot.
+              </AppText>
+              {hasActivity && !historical ? (
+                <AppText variant="small">
+                  Spending pace compares what you’ve used with the share of your allowance for the
+                  days elapsed.
+                </AppText>
+              ) : null}
+              {summary.defaultSpendingPotId ? (
+                <AppText variant="small">
+                  Unmatched spending goes to{' '}
+                  {summary.budget.plan.pots.find((pot) => pot.id === summary.defaultSpendingPotId)
+                    ?.name ?? 'the default spending pot'}
+                  . You can change the category in transactions.
+                </AppText>
+              ) : null}
+              <AppText variant="small">
+                Pots are virtual allowances. This demo starts each month with zero carried in.
+                Refresh spending reloads the available snapshot. New source data loads when the demo
+                backend restarts.
+              </AppText>
+              {summary.retainedCorrectionCount > 0 ? (
+                <AppText variant="small">
+                  Earlier corrections retained for changed or missing records:{' '}
+                  {summary.retainedCorrectionCount}.
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
+        </Card>
       </ReadMore>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { padding: spacing.large, gap: spacing.small },
+  action: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  link: { color: colors.blue },
+  disclosure: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.medium,
+  },
+  explanation: { gap: spacing.medium },
+});

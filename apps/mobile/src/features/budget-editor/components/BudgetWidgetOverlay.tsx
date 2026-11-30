@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { BankHeader } from '../../../foundation/components/BankHeader';
 import { Button } from '../../../foundation/components/Button';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { widgetColor } from '../../budget-shared';
@@ -64,7 +65,9 @@ export function BudgetWidgetOverlay({
       }}
     >
       <SafeAreaProvider>
+        <BankHeader />
         <SafeAreaView
+          edges={['left', 'right', 'bottom']}
           style={[
             styles.root,
             {

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { BackButton } from '../../../foundation/components/BackButton';
 import { AppText } from '../../../foundation/components/AppText';
-import { colors } from '../../../foundation/theme/theme';
+import { colors, spacing } from '../../../foundation/theme/theme';
 
 export function CreationHeader({
   busy,
@@ -31,7 +31,7 @@ export function CreationHeader({
   }, [title]);
   return (
     <View style={styles.header}>
-      <BackButton plain disabled={busy} onPress={onBack} />
+      <BackButton disabled={busy} onPress={onBack} />
       <View style={styles.titleGroup}>
         <View ref={heading} accessible accessibilityRole="header" accessibilityLabel={title}>
           <AppText variant="heading" style={styles.title}>
@@ -67,10 +67,10 @@ export function CreationHeader({
   );
 }
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: -8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
   titleGroup: { flex: 1, gap: 2 },
   account: { fontSize: 12, lineHeight: 16, color: colors.muted },
-  title: { fontSize: 20, lineHeight: 26 },
+  title: { fontSize: 22, lineHeight: 30 },
   info: {
     minWidth: 44,
     minHeight: 44,

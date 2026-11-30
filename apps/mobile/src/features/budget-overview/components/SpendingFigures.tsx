@@ -16,6 +16,7 @@ export function SpendingFigures({
   historicalMonth,
   preferredGuide = 'weekly',
   showActivityGuide = true,
+  tint,
 }: {
   numbers: SpendingNumbers;
   daysRemaining: number;
@@ -24,26 +25,32 @@ export function SpendingFigures({
   historicalMonth?: string | undefined;
   preferredGuide?: 'daily' | 'weekly';
   showActivityGuide?: boolean;
+  tint?: string | undefined;
 }) {
   const status = kind === 'FIXED_EXPENSE' ? billStatus(numbers) : undefined;
+  const lastDayOverBudget =
+    kind === 'SPENDING' && !historicalMonth && daysRemaining === 1 && numbers.overspentOere > 0;
   const daily = dailyGuide(numbers.dailyGuideDkk);
   const weekly = weeklyGuide(numbers.weeklyGuideDkk, daysRemaining);
   const [primary, secondary] = preferredGuide === 'daily' ? [daily, weekly] : [weekly, daily];
-  const available =
-    numbers.remainingOere === null
+  const available = lastDayOverBudget
+    ? numbers.overspentOere
+    : numbers.remainingOere === null
       ? null
       : kind === 'FIXED_EXPENSE' || historicalMonth
         ? numbers.remainingOere
         : Math.max(0, numbers.remainingOere);
   return (
     <View style={styles.stack}>
-      <Card style={styles.primary}>
+      <Card style={[styles.primary, { backgroundColor: tint ?? colors.tint }]}>
         <AppText variant="heading" accessibilityRole="header">
           {historicalMonth
             ? `Remaining in ${monthLabel(historicalMonth)}`
             : kind === 'FIXED_EXPENSE'
               ? 'Left for bills this month'
-              : 'Left to spend this month'}
+              : lastDayOverBudget
+                ? 'Over your allowance'
+                : 'Left to spend this month'}
         </AppText>
         <AppText variant="title" style={styles.amount}>
           {available === null ? 'Unavailable' : formatDkk(available)}
@@ -52,14 +59,14 @@ export function SpendingFigures({
         {numbers.limitations.length > 0 ? (
           <AppText variant="label">Provisional · Based on known transactions</AppText>
         ) : null}
-        {numbers.overspentOere !== null && numbers.overspentOere > 0 ? (
+        {!lastDayOverBudget && numbers.overspentOere !== null && numbers.overspentOere > 0 ? (
           <AppText variant="label">{formatDkk(numbers.overspentOere)} over your allowance</AppText>
         ) : null}
-        {kind === 'SPENDING' && !historicalMonth && showActivityGuide ? (
+        {kind === 'SPENDING' && !historicalMonth && showActivityGuide && daysRemaining > 1 ? (
           <>
             <AppText variant="label">{primary}</AppText>
             <AppText>
-              {secondary} · {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
+              {secondary} · {daysRemaining} days remaining
             </AppText>
           </>
         ) : null}
@@ -86,12 +93,21 @@ export function SpendingFigures({
         </AppText>
       ))}
       {breakdown ? (
-        <Card>
+        <Card style={styles.breakdown}>
+          <AppText variant="label" accessibilityRole="header">
+            How it adds up
+          </AppText>
           <AppText>Monthly allocation: {formatDkk(numbers.allocationOere)}</AppText>
-          <AppText>Carried in: {formatDkk(numbers.carriedInOere)}</AppText>
+          {numbers.carriedInOere > 0 ? (
+            <AppText>Carried in: {formatDkk(numbers.carriedInOere)}</AppText>
+          ) : null}
           <AppText>Booked: {formatDkk(numbers.recordedSpendingOere)}</AppText>
-          <AppText>Pending commitments: {formatDkk(numbers.pendingSpendingOere)}</AppText>
-          <AppText>Unconfirmed commitments: {formatDkk(numbers.unconfirmedSpendingOere)}</AppText>
+          {numbers.pendingSpendingOere > 0 ? (
+            <AppText>Pending commitments: {formatDkk(numbers.pendingSpendingOere)}</AppText>
+          ) : null}
+          {numbers.unconfirmedSpendingOere > 0 ? (
+            <AppText>Unconfirmed commitments: {formatDkk(numbers.unconfirmedSpendingOere)}</AppText>
+          ) : null}
         </Card>
       ) : null}
     </View>
@@ -99,6 +115,7 @@ export function SpendingFigures({
 }
 const styles = StyleSheet.create({
   stack: { gap: spacing.medium },
-  primary: { backgroundColor: colors.tint },
+  primary: { padding: spacing.large, gap: spacing.small },
+  breakdown: { padding: spacing.large, gap: spacing.small },
   amount: { fontVariant: ['tabular-nums'] },
 });

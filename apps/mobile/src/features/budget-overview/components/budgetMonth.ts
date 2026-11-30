@@ -1,4 +1,4 @@
-import type { SpendingSummary } from '@budget-builder/contracts';
+import type { Budget, SpendingSummary } from '@budget-builder/contracts';
 export const monthLabel = (month: string) =>
   new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(`${month}-01T00:00:00Z`),
@@ -9,6 +9,16 @@ export const isHistorical = (summary: SpendingSummary) =>
     summary.availableMonths?.at(-1) ??
     summary.sourceSnapshotDate?.slice(0, 7) ??
     summary.month);
+
+export function monthlySavingsOere(budget: Budget): number {
+  const savingsIds = new Set(
+    budget.plan.pots.filter((pot) => pot.type === 'SAVINGS').map((pot) => pot.id),
+  );
+  return budget.totals.pots.reduce(
+    (total, pot) => total + (savingsIds.has(pot.id) ? pot.allocationOere : 0),
+    0,
+  );
+}
 export const creationMonth = (createdAt: string) => {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Copenhagen',

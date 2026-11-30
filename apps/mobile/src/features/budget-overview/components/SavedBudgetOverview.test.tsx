@@ -226,7 +226,10 @@ it('US-06: discloses background and plan totals without losing the overview', as
   expect(screen.queryByText('Forecast unavailable')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Budget details' }));
   expect(screen.getByText(/Source coverage:/)).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText(/Confirmed refunds restore/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'How spending is calculated' }));
+  expect(screen.getByText(/Confirmed refunds restore/)).toBeVisible();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('header', { name: 'Overall daily spending guide' })).toBeVisible();
 });
 
@@ -312,6 +315,78 @@ it('US-12: historical remainder stays signed and does not offer a current-week s
   expect(screen.queryByText(/for the next/)).toBeNull();
 });
 
+it('US-12: recaps a past overspend and keeps monthly pot details available', async () => {
+  const budget = savedBudget();
+  const summary = { ...spendingSummary(budget), currentMonth: '2026-11' };
+  summary.overall = { ...summary.overall, remainingOere: -30000, overspentOere: 30000 };
+  const onOpenPot = jest.fn();
+  await render(
+    <SavedBudgetOverview
+      budget={budget}
+      spending={{ status: 'ready', data: summary, refreshing: false, error: null }}
+      onOpenPot={onOpenPot}
+    />,
+  );
+  expect(screen.getByText('Over everyday allowance')).toBeVisible();
+  expect(screen.getByText('300 kr.')).toBeVisible();
+  expect(screen.getByText('Planned savings')).toBeVisible();
+  expect(screen.getByText('2.800 kr. left')).toBeVisible();
+  expect(screen.queryByText(/About .* for the next/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'View Spending budget details' }));
+  expect(onOpenPot).toHaveBeenCalledWith(budget.id, 'spending');
+});
+
+it('US-12: estimates past savings rollover from the saved destination and complete activity', async () => {
+  const budget = savedBudget();
+  const pot = budget.plan.pots.find((pot) => pot.type === 'SPENDING')!;
+  const target = budget.plan.pots.find((pot) => pot.type === 'SAVINGS')!;
+  pot.rollover = { enabled: true, destination: 'TO_SAVINGS', targetPotId: target.id };
+  const summary = {
+    ...spendingSummary(budget),
+    currentMonth: '2026-11',
+    snapshotDate: '2026-10-31',
+  };
+  summary.quality.coverage = { from: '2026-10-01', to: '2026-10-31', completeMonths: 1 };
+  const view = await render(
+    <SavedBudgetOverview
+      budget={budget}
+      spending={{ status: 'ready', data: summary, refreshing: false, error: null }}
+    />,
+  );
+  expect(screen.getByText('Estimated rollover to savings · 2.800 kr.')).toBeVisible();
+  expect(screen.getByText(`${pot.name} to ${target.name} · 2.800 kr.`)).toBeVisible();
+  await view.rerender(
+    <SavedBudgetOverview
+      budget={budget}
+      spending={{
+        status: 'ready',
+        data: { ...summary, snapshotDate: '2026-10-30' },
+        refreshing: false,
+        error: null,
+      }}
+    />,
+  );
+  expect(screen.queryByText(/Estimated rollover to savings/)).toBeNull();
+  expect(screen.getByText(/rollover amounts are unavailable/)).toBeVisible();
+});
+
+it('US-10/12: reports missing historical activity without showing a spending result', async () => {
+  const budget = savedBudget();
+  const summary = { ...spendingSummary(budget), currentMonth: '2026-11' };
+  summary.quality.coverage = { from: '2026-09-01', to: '2026-09-30', completeMonths: 1 };
+  await render(
+    <SavedBudgetOverview
+      budget={budget}
+      spending={{ status: 'ready', data: summary, refreshing: false, error: null }}
+    />,
+  );
+  expect(screen.getByRole('header', { name: 'Monthly recap' })).toBeVisible();
+  expect(screen.getByText('Planned everyday spending')).toBeVisible();
+  expect(screen.getByText(/No activity data for October 2026/)).toBeVisible();
+  expect(screen.queryByText('Everyday spending left')).toBeNull();
+  expect(screen.queryByText('2.800 kr. left')).toBeNull();
+});
+
 it('leads with the daily Groceries and weekly Fun figures from each pot', async () => {
   const budget = savedBudget();
   const spending = budget.plan.pots.find((pot) => pot.type === 'SPENDING')!;
@@ -349,6 +424,19 @@ it('leads with the daily Groceries and weekly Fun figures from each pot', async 
   expect(
     screen.getByRole('button', { name: 'View Groceries details' }).props.accessibilityValue.text,
   ).toMatch(/^About 60 kr\. per day · 2\.800 kr\. left this month/);
+  await view.rerender(
+    <SavedBudgetOverview
+      budget={budget}
+      spending={{
+        status: 'ready',
+        data: { ...data, daysRemaining: 2 },
+        refreshing: false,
+        error: null,
+      }}
+    />,
+  );
+  expect(funRow().getByText(/for the next 2 days$/)).toBeVisible();
+  expect(groceryRow().getByText('About 60 kr. per day')).toBeVisible();
   const finalDay = {
     ...data,
     daysRemaining: 1,
@@ -373,7 +461,12 @@ it('leads with the daily Groceries and weekly Fun figures from each pot', async 
       spending={{ status: 'ready', data: finalDay, refreshing: false, error: null }}
     />,
   );
-  expect(funRow().getByText('About 0 kr. for today')).toBeVisible();
+  expect(screen.getByRole('header', { name: 'Left this month' })).toBeVisible();
+  expect(screen.getByText('35% left')).toBeVisible();
+  expect(screen.getAllByText('2.800 kr.')).toHaveLength(1);
+  expect(groceryRow().getByText('2.800 kr. left this month')).toBeVisible();
+  expect(groceryRow().queryByText(/About/)).toBeNull();
+  expect(funRow().queryByText(/About/)).toBeNull();
   expect(funRow().getByText('1.200 kr. over allowance')).toBeVisible();
   expect(funRow().getByText('Provisional')).toBeVisible();
   await view.rerender(
@@ -472,7 +565,8 @@ it('shows the daily plan in the arc and a smaller monthly total when activity is
   expect(screen.getByRole('header', { name: 'Latest account transactions' })).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Budget details' }));
   const details = within(screen.getByTestId('read-more-overlay'));
-  expect(details.getByText('Planned everyday spending · 8.000 kr.')).toBeVisible();
+  expect(details.getByText('Planned everyday spending')).toBeVisible();
+  expect(details.getByText('8.000 kr.')).toBeVisible();
   expect(
     details.getByText('No activity data for November 2026. Latest coverage ends 15 Oct 2026.'),
   ).toBeVisible();
@@ -500,7 +594,7 @@ it('shows planned zero without inventing progress when coverage is unconfirmed',
   expect(screen.queryByText(/Overall daily spending guide|% left/)).toBeNull();
 });
 
-it('reports overspending and a zero one-day guide when there was no spending allocation', async () => {
+it('shows the last-day overspend once when there was no spending allocation', async () => {
   const data = spendingSummary();
   data.daysRemaining = 1;
   data.overall = {
@@ -518,9 +612,9 @@ it('reports overspending and a zero one-day guide when there was no spending all
       spending={{ status: 'ready', data, refreshing: false, error: null }}
     />,
   );
-  expect(screen.getByText('About 0 kr.')).toBeVisible();
-  expect(screen.getByText('For the last day of the month')).toBeVisible();
-  expect(screen.getByText('300 kr. over your allowance')).toBeVisible();
+  expect(screen.getByRole('header', { name: 'Over your allowance' })).toBeVisible();
+  expect(screen.getByText('300 kr.')).toBeVisible();
+  expect(screen.queryByText('About 0 kr.')).toBeNull();
   expect(screen.getByText('Provisional · Activity through 15 Oct 2026')).toBeVisible();
   expect(screen.getByText('Pace unavailable')).toBeVisible();
   expect(screen.getByText('No spending allocation')).toBeVisible();

@@ -6,9 +6,11 @@ import { AppText } from '../../../foundation/components/AppText';
 export function SavedBudgetHeading({
   budget,
   focusTarget,
+  centered = true,
 }: {
   budget: Budget;
   focusTarget?: RefObject<ComponentRef<typeof View> | null>;
+  centered?: boolean;
 }) {
   return (
     <>
@@ -18,7 +20,10 @@ export function SavedBudgetHeading({
         accessibilityRole="header"
         accessibilityLabel={budget.plan.name}
       >
-        <AppText variant="heading" style={{ textAlign: 'center' }}>
+        <AppText
+          variant={centered ? 'heading' : 'label'}
+          style={centered && { textAlign: 'center' }}
+        >
           {budget.plan.name}
         </AppText>
       </View>

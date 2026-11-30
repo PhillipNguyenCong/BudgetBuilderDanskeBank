@@ -2,14 +2,16 @@ import {
   activityCoverageMessage,
   hasActivityCoverage,
   isHistorical,
+  monthLabel,
 } from '../components/budgetMonth';
 import type { ClassifiedTransaction } from '@budget-builder/contracts';
 import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
-import { BackButton } from '../../../foundation/components/BackButton';
+import { BackHeader } from '../../../foundation/components/BackHeader';
 import { Button } from '../../../foundation/components/Button';
 import { Screen } from '../../../foundation/components/Screen';
+import { widgetColor } from '../../budget-shared';
 import { useSpendingSummary } from '../hooks/useSpendingSummary';
 import { useBudgetActivity } from '../hooks/useBudgetActivity';
 import { ActivityList } from '../components/ActivityList';
@@ -75,22 +77,25 @@ export function BudgetActivityScreen({
       ? plannedSpendingGuide(allocation, data.month, daily)
       : undefined;
   const invalidPot = !!data && !!potId && !widget;
+  const potDetails =
+    widget && data ? (
+      <SavedPotDetails
+        widget={widget}
+        allocationOere={widget.type === 'INCOME' ? data.budget.totals.incomeOere : allocation}
+        pots={data.budget.plan.pots}
+        showAllocation={!hasActivity || !numbers}
+      />
+    ) : null;
   function restoreFocus() {
     if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
   }
   return (
     <Screen>
-      <BackButton onPress={onBack} />
-      <View
-        ref={heading}
-        accessible
-        accessibilityRole="header"
-        accessibilityLabel={review ? 'Undated records' : (widget?.name ?? 'Account activity')}
-      >
-        <AppText variant="title">
-          {review ? 'Undated records' : (widget?.name ?? 'Account activity')}
-        </AppText>
-      </View>
+      <BackHeader
+        title={review ? 'Undated records' : (widget?.name ?? 'Account activity')}
+        onBack={onBack}
+        headingRef={heading}
+      />
       {!budgetId ? (
         <AppText accessibilityRole="alert">
           This budget is unavailable. Return to Budget and select a saved plan.
@@ -111,7 +116,7 @@ export function BudgetActivityScreen({
         </AppText>
       ) : data ? (
         <>
-          <SnapshotNotice summary={data} />
+          {!widget ? <SnapshotNotice summary={data} /> : null}
           {summary.state.status === 'ready' && summary.state.error ? (
             <AppText accessibilityRole="alert">
               Could not refresh spending. Showing the previously loaded snapshot.
@@ -128,6 +133,14 @@ export function BudgetActivityScreen({
               preferredGuide={daily ? 'daily' : 'weekly'}
               historicalMonth={isHistorical(data) ? data.month : undefined}
               kind={widget?.type === 'FIXED_EXPENSE' ? 'FIXED_EXPENSE' : 'SPENDING'}
+              tint={
+                widget
+                  ? widgetColor(
+                      widget.type,
+                      widget.type === 'SPENDING' ? widget.purpose : undefined,
+                    ).background
+                  : undefined
+              }
             />
           ) : numbers || plannedGuide ? (
             <>
@@ -139,17 +152,11 @@ export function BudgetActivityScreen({
               ) : null}
             </>
           ) : null}
-          {widget ? (
-            <SavedPotDetails
-              widget={widget}
-              allocationOere={widget.type === 'INCOME' ? data.budget.totals.incomeOere : allocation}
-              pots={data.budget.plan.pots}
-            />
-          ) : null}
+          {widget?.type !== 'SPENDING' ? potDetails : null}
           {widget?.type !== 'INCOME' ? (
             <>
               <AppText variant="heading" accessibilityRole="header">
-                {review ? 'Date needs review' : `Transactions · ${data.month}`}
+                {review ? 'Date needs review' : `Transactions · ${monthLabel(data.month)}`}
               </AppText>
               {saved ? (
                 <AppText accessibilityLiveRegion="polite">
@@ -158,6 +165,7 @@ export function BudgetActivityScreen({
               ) : null}
               <ActivityList
                 items={activity.items}
+                showPot={!widget}
                 budget={data.budget}
                 onOpen={(item) => {
                   setSaved(false);
@@ -190,6 +198,8 @@ export function BudgetActivityScreen({
               ) : null}
             </>
           ) : null}
+          {widget?.type === 'SPENDING' ? potDetails : null}
+          {widget ? <SnapshotNotice summary={data} showActivityDate /> : null}
           {potId ? (
             <Button label="All account activity" variant="secondary" onPress={onOpenActivity} />
           ) : null}

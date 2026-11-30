@@ -1,5 +1,5 @@
 import { Button } from '../../../foundation/components/Button';
-import { monthLabel } from '../components/budgetMonth';
+import { isHistorical, monthLabel } from '../components/budgetMonth';
 import { BudgetMonthSchema } from '@budget-builder/contracts';
 import { Pressable, View } from 'react-native';
 import { colors, spacing } from '../../../foundation/theme/theme';
@@ -56,6 +56,12 @@ export function BudgetHomeScreen({
     loadSpending,
     month,
   );
+  const showCurrentMonthShortcut =
+    selected &&
+    onReturnCurrentMonth &&
+    (spending.state.status === 'ready'
+      ? isHistorical(spending.state.data)
+      : !!month && spending.state.status === 'error');
   if (state.status === 'ready' && !state.budgets.length && !state.refreshing && !selectedId)
     return <BudgetIntroScreen onCreate={onCreate} onPreview={onPreview} />;
   return (
@@ -93,7 +99,7 @@ export function BudgetHomeScreen({
           </Pressable>
         </View>
       ) : null}
-      {selected && month && spending.state.status === 'error' && onReturnCurrentMonth ? (
+      {showCurrentMonthShortcut && onReturnCurrentMonth ? (
         <Button label="Current month" variant="secondary" onPress={onReturnCurrentMonth} />
       ) : null}
       {state.status === 'ready' && state.refreshing ? (

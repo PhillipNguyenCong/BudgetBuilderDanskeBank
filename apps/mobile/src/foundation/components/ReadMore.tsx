@@ -1,8 +1,9 @@
 import { useRef, useState, useEffect, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
-import { Button } from './Button';
+import { BankHeader } from './BankHeader';
+import { BackHeader } from './BackHeader';
 import { colors, spacing } from '../theme/theme';
 
 export function ReadMore({
@@ -56,21 +57,19 @@ export function ReadMore({
             if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
           }}
         >
-          <SafeAreaView style={styles.root} accessibilityViewIsModal>
-            <View style={styles.header}>
-              <View
-                ref={heading}
-                accessible
-                accessibilityRole="header"
-                accessibilityLabel={title}
-                style={styles.title}
-              >
-                <AppText variant="heading">{title}</AppText>
+          <SafeAreaProvider>
+            <BankHeader />
+            <SafeAreaView
+              edges={['left', 'right', 'bottom']}
+              style={styles.root}
+              accessibilityViewIsModal
+            >
+              <View style={styles.header}>
+                <BackHeader title={title} onBack={close} headingRef={heading} />
               </View>
-              <Button label="Close" variant="secondary" onPress={close} />
-            </View>
-            <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
-          </SafeAreaView>
+              <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+            </SafeAreaView>
+          </SafeAreaProvider>
         </Modal>
       ) : null}
     </>
@@ -79,12 +78,9 @@ export function ReadMore({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.medium,
-    padding: spacing.large,
+    paddingHorizontal: spacing.screen,
+    paddingVertical: spacing.medium,
   },
-  title: { flex: 1 },
   content: { padding: spacing.large, gap: spacing.medium },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   label: { color: colors.blue, textDecorationLine: 'underline' },

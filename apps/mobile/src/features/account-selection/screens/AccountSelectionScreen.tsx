@@ -1,5 +1,4 @@
-import { AppText } from '../../../foundation/components/AppText';
-import { BackButton } from '../../../foundation/components/BackButton';
+import { BackHeader } from '../../../foundation/components/BackHeader';
 import { Screen } from '../../../foundation/components/Screen';
 import { loadAccountSelection } from '../api/accounts';
 import { AccountSelectionReady } from '../components/AccountSelectionReady';
@@ -18,10 +17,7 @@ export function AccountSelectionScreen({
   const { state, selectedId, setSelectedId, retry } = useAccountSelection(load);
   return (
     <Screen>
-      <BackButton onPress={onBack} />
-      <AppText variant="title" accessibilityRole="header">
-        Select an account
-      </AppText>
+      <BackHeader title="Select an account" onBack={onBack} />
       {state.status === 'loading' ? (
         <AccountsLoading />
       ) : state.status === 'error' ? (
@@ -33,6 +29,7 @@ export function AccountSelectionScreen({
           onSelect={setSelectedId}
           onContinue={onContinue}
           onRetry={retry}
+          onBackToBudget={onBack}
         />
       )}
     </Screen>

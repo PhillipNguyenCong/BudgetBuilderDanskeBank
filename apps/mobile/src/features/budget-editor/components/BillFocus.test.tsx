@@ -57,7 +57,7 @@ it('edits existing rows, removes active rows and waits for keyboard dismissal be
     await press('Add bill to Fixed expenses');
     await act(() => listeners.get('keyboardDidHide')?.());
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
-    await press('Close');
+    await press('Back');
     expect(screen.queryByRole('header', { name: 'Bills' })).toBeNull();
   } finally {
     subscription.mockRestore();

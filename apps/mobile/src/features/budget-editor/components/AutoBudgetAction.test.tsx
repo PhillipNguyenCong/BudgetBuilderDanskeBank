@@ -198,7 +198,7 @@ it('US-10: missing bill amounts leave the draft unchanged and can be completed b
   expect(
     screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Monthly' }),
   ).toBeVisible();
-  await press('Close');
+  await press('Back');
   await press('Create Auto Budget');
   await press('Fill in my budget');
   expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();

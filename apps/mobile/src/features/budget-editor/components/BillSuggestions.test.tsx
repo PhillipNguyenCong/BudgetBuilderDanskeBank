@@ -89,7 +89,7 @@ it('US-04: closing while loading caches results without adding hidden amounts', 
     <BudgetEditor initialPlan={manualPlan()} startBlank loadBillSuggestions={pending.load} />,
   );
   await openBills();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   await pending.finish();
   expect(screen.getByRole('button', { name: 'Add bills to Fixed expenses' })).toBeVisible();
   await openBills();

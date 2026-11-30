@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { AccountSelectionData } from '../api/accounts';
 import { AccountSelectionScreen } from './AccountSelectionScreen';
 const data: AccountSelectionData = {
@@ -42,9 +42,11 @@ it('selects one eligible account and disables accounts with budgets', async () =
   const available = await screen.findByRole('radio', { name: 'Everyday, ••1234' });
   expect(screen.getByText('Available balance unknown')).toBeVisible();
   expect(screen.queryByText(/2 complete months/)).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Read more' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'About account history' }));
   expect(screen.getByText(/2 complete months/)).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(
+    within(screen.getByTestId('read-more-overlay')).getByRole('button', { name: 'Back' }),
+  );
   const used = screen.getByRole('radio', { name: 'Other account, ••5678' });
   expect(used).toBeDisabled();
   await fireEvent.press(available);
@@ -86,11 +88,10 @@ it('explains when every account is already allocated and supports back', async (
       onBack={onBack}
     />,
   );
-  expect(await screen.findByText('All your accounts already have a budget.')).toBeVisible();
-  expect(screen.getAllByRole('radio').every((item) => item.props.accessibilityState.disabled)).toBe(
-    true,
-  );
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByText('All your accounts already have a budget')).toBeVisible();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to budget' }));
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk } from '../../budget-shared';
+import { budgetDateLabel } from './budgetMonth';
 export function transactionAmount(tx: ClassifiedTransaction['transaction']) {
   if (tx.amountOere === null) return 'Amount unavailable';
   const sign = tx.direction === 'DEBIT' ? '− ' : tx.direction === 'CREDIT' ? '+ ' : '';
@@ -13,50 +14,53 @@ export function ActivityList({
   budget,
   onOpen,
   emptyLabel = 'No recorded transactions in this view.',
+  showPot = true,
 }: {
   items: ClassifiedTransaction[];
   budget: Budget;
   onOpen?: (item: ClassifiedTransaction) => void;
   emptyLabel?: string;
+  showPot?: boolean;
 }) {
   return (
     <View style={styles.list}>
       {!items.length ? <AppText>{emptyLabel}</AppText> : null}
       {items.map((item) => {
         const tx = item.transaction;
+        const name = tx.text || tx.counterparty || 'Transaction';
+        const date = tx.date ? budgetDateLabel(tx.date) : 'Date unknown';
+        const status = tx.status === 'UNKNOWN' ? 'Status unknown' : tx.status.toLowerCase();
+        const pot =
+          showPot && item.potId
+            ? (budget.plan.pots.find(({ id }) => id === item.potId)?.name ?? 'Unavailable pot')
+            : undefined;
+        const detail = [
+          date,
+          status,
+          tx.direction === 'UNKNOWN' && 'Direction unknown',
+          item.kind !== 'EXPENSE' &&
+            (item.kind === 'UNKNOWN' ? 'Uncertain classification' : item.kind.toLowerCase()),
+          pot,
+          item.needsReview && 'Needs review',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const amount = transactionAmount(tx);
         const content = (
           <>
-            <AppText variant="label">{tx.text}</AppText>
-            <AppText>{transactionAmount(tx)}</AppText>
-            <AppText variant="small">
-              {tx.date ?? 'Date unknown'} · {tx.status} ·{' '}
-              {item.kind === 'UNKNOWN' ? 'Uncertain classification' : item.kind.toLowerCase()}
-            </AppText>
-            {item.contribution !== 'NONE' ? (
-              <AppText variant="small">
-                {item.contribution === 'BOOKED'
-                  ? 'Included as booked spending'
-                  : item.contribution === 'PENDING'
-                    ? 'Included as a pending commitment'
-                    : 'Included conservatively as unconfirmed'}
+            <View style={styles.amountRow}>
+              <AppText variant="label" style={styles.name}>
+                {name}
               </AppText>
-            ) : null}
-            <AppText variant="small">
-              {item.potId
-                ? (budget.plan.pots.find((p) => p.id === item.potId)?.name ?? 'Unavailable pot')
-                : 'Account activity'}{' '}
-              · {item.origin === 'CUSTOMER' ? 'Confirmed by you' : 'Automatic'}
-            </AppText>
-            {item.exclusionReason ? (
-              <AppText variant="small">{item.exclusionReason}</AppText>
-            ) : null}
-            {tx.issues.length ? (
-              <AppText variant="small">
-                {tx.issues.length} source data notes · View classification for details
+              <AppText variant="label" style={styles.amount}>
+                {amount}
               </AppText>
-            ) : null}
+            </View>
+            <AppText variant="small" style={styles.detail}>
+              {detail}
+            </AppText>
             {onOpen ? (
-              <AppText variant="label" style={styles.link}>
+              <AppText variant="small" style={styles.link}>
                 View classification
               </AppText>
             ) : null}
@@ -66,9 +70,9 @@ export function ActivityList({
           <Pressable
             key={tx.id}
             accessibilityRole="button"
-            accessibilityLabel={`View ${tx.text} classification`}
+            accessibilityLabel={`View ${name} classification`}
             accessibilityValue={{
-              text: `${tx.date ?? 'Date unknown'}, ${tx.direction.toLowerCase()}, ${tx.amountOere === null ? 'Amount unavailable' : formatDkk(tx.amountOere)}, ${tx.status.toLowerCase()}`,
+              text: `${amount} · ${detail}`,
             }}
             accessibilityHint="Opens the classification explanation and optional correction."
             onPress={() => onOpen(item)}
@@ -94,6 +98,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     gap: spacing.small,
   },
+  amountRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.small,
+  },
+  name: { flexShrink: 1 },
+  amount: { fontVariant: ['tabular-nums'] },
+  detail: { color: colors.muted },
   link: { color: colors.blue },
   pressed: { opacity: 0.75 },
 });

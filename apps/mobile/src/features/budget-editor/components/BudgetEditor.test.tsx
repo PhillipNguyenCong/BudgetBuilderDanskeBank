@@ -68,7 +68,7 @@ it('US-04: reviews savings before applying, and cancellation preserves inputs', 
   await fireEvent.press(screen.getByRole('button', { name: 'Update savings' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Review Savings / Rainy day' }));
   expect(screen.getByText('4.000 kr. → 5.000 kr.')).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel savings update' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('Unallocated: 1.000 kr.')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Update savings' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Review Savings / Rainy day' }));

@@ -80,6 +80,11 @@ it('US-06: pot breakdown and linked transactions refresh after a correction', as
       />,
     );
     expect(await screen.findByText('Booked: 5.200 kr.')).toBeVisible();
+    expect(screen.getAllByText('Monthly allocation: 8.000 kr.')).toHaveLength(1);
+    expect(screen.queryByText('Carried in: 0 kr.')).toBeNull();
+    expect(screen.queryByText('Unconfirmed commitments: 0 kr.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan and rollover' }));
+    expect(screen.getByText('Rollover preference: off')).toBeVisible();
     await fireEvent.press(
       await screen.findByRole('button', { name: 'View Synthetic grocery shop classification' }),
     );

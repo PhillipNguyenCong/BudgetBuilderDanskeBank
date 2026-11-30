@@ -5,7 +5,6 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk } from '../../budget-shared';
-import { isHistorical, monthLabel } from './budgetMonth';
 import { formatGuideDkk } from './spendingGuide';
 import { spendingShareLeft } from './spendingShare';
 
@@ -140,31 +139,25 @@ export function SpendingProgress({
   hasActivity: boolean;
 }) {
   const { overall, month, daysRemaining, snapshotDate } = summary;
-  const historical = isHistorical(summary);
   if (!hasActivity) {
     const total = formatDkk(overall.allocationOere);
     return (
       <View style={styles.summary}>
         <AllowanceGauge
-          label={historical ? 'Planned everyday spending' : 'Overall daily plan'}
-          amount={
-            historical
-              ? total
-              : `About ${formatGuideDkk(plannedDailyDkk(overall.allocationOere, month))}`
-          }
+          label="Overall daily plan"
+          amount={`About ${formatGuideDkk(plannedDailyDkk(overall.allocationOere, month))}`}
           fraction={null}
         />
-        {!historical ? (
-          <AppText variant="small" style={styles.secondary}>
-            {total} planned this month
-          </AppText>
-        ) : null}
+        <AppText variant="small" style={styles.secondary}>
+          {total} planned this month
+        </AppText>
       </View>
     );
   }
 
   const fraction = spendingShareLeft(overall);
   const overBudget = overall.overspentOere > 0;
+  const lastDay = daysRemaining === 1;
   const { from, to } = summary.quality.coverage;
   const canAssessPace =
     overall.limitations.length === 0 &&
@@ -173,18 +166,14 @@ export function SpendingProgress({
     from <= `${month}-01` &&
     to !== null &&
     to >= snapshotDate;
-  const pace = historical
-    ? undefined
-    : canAssessPace
-      ? monthlySpendingPace(overall, snapshotDate)
-      : 'unavailable';
-  const amount = historical
+  const pace = canAssessPace ? monthlySpendingPace(overall, snapshotDate) : 'unavailable';
+  const amount = lastDay
     ? formatDkk(overBudget ? overall.overspentOere : overall.remainingOere)
     : `About ${formatGuideDkk(overall.dailyGuideDkk)}`;
-  const label = historical
+  const label = lastDay
     ? overBudget
-      ? `Over budget in ${monthLabel(month)}`
-      : `Remaining in ${monthLabel(month)}`
+      ? 'Over your allowance'
+      : 'Left this month'
     : 'Overall daily spending guide';
 
   return (
@@ -195,19 +184,12 @@ export function SpendingProgress({
         fraction={overBudget ? 0 : fraction}
         pace={pace}
       />
-      {!historical ? (
-        <>
-          {daysRemaining === 1 ? (
-            <AppText variant="small" style={styles.secondary}>
-              For the last day of the month
-            </AppText>
-          ) : null}
-          <AppText variant="small" style={styles.center}>
-            {overBudget
-              ? `${formatDkk(overall.overspentOere)} over your allowance`
-              : `${formatDkk(overall.remainingOere)} left this month`}
-          </AppText>
-        </>
+      {!lastDay ? (
+        <AppText variant="small" style={styles.center}>
+          {overBudget
+            ? `${formatDkk(overall.overspentOere)} over your allowance`
+            : `${formatDkk(overall.remainingOere)} left this month`}
+        </AppText>
       ) : null}
       {fraction === null ? (
         <AppText variant="small" style={styles.center}>

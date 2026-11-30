@@ -12,6 +12,16 @@ User decision, 12 November 2026: a budget starts in its actual creation month. R
 6. Existing exact allocation − booked − pending − unconfirmed calculation remains intact. August's roughly DKK −1.245 million result came from applying a plan to older imported activity, including a literal DKK 1,250,000 synthetic debit labelled Intern postering. The value is not silently rescaled or declared an internal transfer on its description alone. August is unavailable for a November-created budget.
 7. No database migration is required: existing creation metadata is authoritative. No source records, production/shared database or deployment are changed. The log still reconstructs active historical months with the current plan; immutable closed results and effective-dated historical plans remain future work.
 
+## Monthly summaries
+
+Each row shows the savings allocation from the current plan and the month’s remaining everyday allowance or overspend. Source coverage and provisional status remain visible. The mobile app loads up to six month summaries initially using the existing spending endpoint, with older months available on request.
+
+The header shows total planned savings across all active months, including the current month. It multiplies the current monthly savings allocation by the number of active months, including months whose rows have yet to load.
+
+A customer can distinguish the current spending dashboard from a past month's recap. The log groups past months separately. Opening a past month shows its everyday spending remainder or overspend alongside planned savings, followed by monthly pot amounts and that month's transactions. The current month retains the spending gauge and daily and weekly guidance. A recap with missing activity shows the plan and an explicit coverage message.
+
+Past-month recaps show estimated savings rollover by source and destination when enabled in the current plan and the month has complete activity. Pending or unresolved spending prevents an estimate for the affected pot. The log adds eligible estimates from the displayed months to planned savings, with the components shown separately. Estimates do not update virtual balances or close the month. This is partial US-12 coverage.
+
 ## Verification
 
 Synthetic backend coverage includes November creation with September-only source data, before-start/future rejection, current-month activity isolation, month progression into January, stable creation metadata, Copenhagen/UTC month boundaries, plus existing pending/booking/release cases. Native tests cover vertical ordering, active-month filtering, month navigation and log request recovery.

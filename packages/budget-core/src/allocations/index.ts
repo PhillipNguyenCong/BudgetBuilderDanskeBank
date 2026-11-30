@@ -1,4 +1,5 @@
 import type { BudgetPlan, BudgetTotals, BillFrequency } from '@budget-builder/contracts';
+export { estimatedSavingsRollover } from './savings-rollover.js';
 export { inferCarExpenseKind, isVariableCarCost } from './car-expenses.js';
 export { monthlySpendingPace, plannedDailyDkk, plannedWeeklyDkk } from './spending-period.js';
 export class AllocationError extends Error {

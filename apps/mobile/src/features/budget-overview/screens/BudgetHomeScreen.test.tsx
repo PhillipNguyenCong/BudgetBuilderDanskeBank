@@ -116,7 +116,7 @@ it('US-06/10: recovers an unavailable selection when only one saved budget remai
   expect(screen.queryByRole('radio')).toBeNull();
 });
 
-it('US-06/12: changes monthly views without showing current weekly guides in history', async () => {
+it('US-06/12: switches between the current dashboard and a monthly recap', async () => {
   const current = {
     ...spendingSummary(saved),
     sourceSnapshotDate: '2026-10-15',
@@ -133,6 +133,7 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
   );
   const load = async () => [saved];
   const onOpenBudgetLog = jest.fn();
+  const onReturnCurrentMonth = jest.fn();
   const view = await render(
     <BudgetHomeScreen
       {...callbacks}
@@ -140,6 +141,7 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
       load={load}
       loadSpending={loadSpending}
       onOpenBudgetLog={onOpenBudgetLog}
+      onReturnCurrentMonth={onReturnCurrentMonth}
     />,
   );
   expect(await screen.findByText('October 2026')).toBeVisible();
@@ -153,12 +155,18 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
       load={load}
       loadSpending={loadSpending}
       onOpenBudgetLog={onOpenBudgetLog}
+      onReturnCurrentMonth={onReturnCurrentMonth}
     />,
   );
   expect(await screen.findByText('Historical view · Current plan applied')).toBeVisible();
   expect(loadSpending).toHaveBeenLastCalledWith('one', expect.any(AbortSignal), '2026-09');
-  expect(screen.getByText('Remaining in September 2026')).toBeVisible();
+  expect(screen.getByRole('header', { name: 'Monthly recap' })).toBeVisible();
+  expect(screen.getByText('Everyday spending left')).toBeVisible();
+  expect(screen.getByText('Planned savings')).toBeVisible();
+  expect(screen.queryByLabelText(/% of monthly allowance left/)).toBeNull();
   expect(screen.queryByText('About 1.153 kr. for the next 7 days')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Current month' }));
+  expect(onReturnCurrentMonth).toHaveBeenCalledTimes(1);
   await view.rerender(
     <BudgetHomeScreen
       {...callbacks}
@@ -166,9 +174,12 @@ it('US-06/12: changes monthly views without showing current weekly guides in his
       load={load}
       loadSpending={loadSpending}
       onOpenBudgetLog={onOpenBudgetLog}
+      onReturnCurrentMonth={onReturnCurrentMonth}
     />,
   );
   expect(await screen.findByText('Overall daily spending guide')).toBeVisible();
+  expect(screen.queryByRole('header', { name: 'Monthly recap' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Current month' })).toBeNull();
   expect(screen.queryByText('Historical view · Current plan applied')).toBeNull();
 });
 
@@ -205,10 +216,10 @@ it('keeps the last spending snapshot on refresh failure and updates both amounts
   await fireEvent.press(details().getByRole('button', { name: 'Refresh spending' }));
   expect(await details().findByText(/Spending refresh failed/)).toBeVisible();
   expect(details().getByText('2.800 kr.')).toBeVisible();
-  expect(details().getByText('Demo data as of 2026-10-15')).toBeVisible();
+  expect(details().getByText('Demo data as of 15 Oct 2026')).toBeVisible();
   await fireEvent.press(details().getByRole('button', { name: 'Refresh spending' }));
   expect(await details().findByText('2.500 kr.')).toBeVisible();
-  await fireEvent.press(details().getByRole('button', { name: 'Close' }));
+  await fireEvent.press(details().getByRole('button', { name: 'Back' }));
   expect(screen.getByText('2.500 kr. left this month')).toBeVisible();
   expect(screen.getByText('About 147 kr.')).toBeVisible();
 });

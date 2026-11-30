@@ -1,7 +1,7 @@
 import { BackHandler } from 'react-native';
 import { calculatePlan } from '@budget-builder/budget-core/allocations';
 import { BudgetSchema, createBudgetExample, type BudgetPlan } from '@budget-builder/contracts';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { ApiError } from '../../../lib/api';
 import type { BudgetSetup } from '../api/setup';
 import { CreateBudgetScreen } from './CreateBudgetScreen';
@@ -60,7 +60,9 @@ async function enterPlan(review = true) {
     await fireEvent.changeText(field, amount);
     if (name === 'Fixed expenses') {
       await fireEvent.changeText(screen.getByLabelText('Fixed expenses row 1 label'), 'Rent');
-      await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+      await fireEvent.press(
+        within(screen.getByTestId('budget-widget-overlay')).getByRole('button', { name: 'Back' }),
+      );
     }
   }
   if (review) await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
@@ -201,7 +203,9 @@ it('US-04: Read more discloses guidance without changing the draft or hiding err
   expect(screen.getByLabelText('Income row 1 amount in DKK')).toHaveDisplayValue('90071992547410');
   expect(screen.getByText('This amount is too large.')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Read more' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  await fireEvent.press(
+    within(screen.getByTestId('budget-info-overlay')).getByRole('button', { name: 'Back' }),
+  );
   expect(screen.getByLabelText('Budget name')).toHaveDisplayValue('Keep my draft');
 });
 
@@ -218,7 +222,9 @@ it('US-10: failed salary lookup never blocks manual entry or saving', async () =
   expect(
     await screen.findByText('Salary could not be loaded. You can enter it manually.'),
   ).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(
+    within(screen.getByTestId('budget-info-overlay')).getByRole('button', { name: 'Back' }),
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Create budget' }));
   expect(api.create).toHaveBeenCalledTimes(1);
 });
@@ -267,7 +273,9 @@ it('US-04/11: review lists irregular bills and Back preserves amounts, frequenci
     screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Monthly' }),
   );
   await fireEvent.press(screen.getByRole('radio', { name: 'Fixed expenses row 1: Quarterly' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(
+    within(screen.getByTestId('budget-widget-overlay')).getByRole('button', { name: 'Back' }),
+  );
   await fireEvent.changeText(screen.getByLabelText('Savings row 1 amount in DKK'), '12000');
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Monthly breakdown' }));
@@ -284,7 +292,9 @@ it('US-04/11: review lists irregular bills and Back preserves amounts, frequenci
   expect(
     screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Quarterly' }),
   ).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(
+    within(screen.getByTestId('budget-widget-overlay')).getByRole('button', { name: 'Back' }),
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(
     screen.getByRole('radio', { name: 'Fun budget: Add to next month’s Budget' }),

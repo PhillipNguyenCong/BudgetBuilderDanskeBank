@@ -32,7 +32,7 @@ it('US-06: saves only an explicitly accepted correction and blocks duplicate/pen
   await fireEvent.press(screen.getByRole('button', { name: 'Transfer · exclude from spending' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save classification' }));
   expect(save).toHaveBeenCalledWith('saved', 'shop', 0, 1, { kind: 'TRANSFER', potId: null });
-  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   await act(() => finish());
   expect(callbacks.onSaved).toHaveBeenCalledTimes(1);

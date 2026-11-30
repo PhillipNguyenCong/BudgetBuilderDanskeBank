@@ -1,4 +1,4 @@
-import { hasActivityCoverage } from './budgetMonth';
+import { hasActivityCoverage, isHistorical } from './budgetMonth';
 import type { Budget } from '@budget-builder/contracts';
 import type { ComponentRef, RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -12,6 +12,7 @@ import { SnapshotNotice } from './SnapshotNotice';
 import { OverviewTransactions } from '../containers/OverviewTransactions';
 import { SpendingProgress } from './SpendingProgress';
 import { AllocationDashboard } from './AllocationDashboard';
+import { HistoricalBudgetRecap } from './HistoricalBudgetRecap';
 
 export function SavedBudgetOverview({
   budget,
@@ -34,13 +35,33 @@ export function SavedBudgetOverview({
 }) {
   const summary = spending.status === 'ready' ? spending.data : undefined;
   const hasActivity = !!summary && hasActivityCoverage(summary);
+  const historical = !!summary && isHistorical(summary);
+  const snapshotNotice = active && spending.status === 'ready' && (
+    <SnapshotNotice
+      summary={spending.data}
+      onOpenActivity={onOpenActivity && (() => onOpenActivity(budget.id))}
+      onRefresh={onRetrySpending}
+      refreshing={spending.refreshing}
+      refreshError={spending.error}
+      showAccount={false}
+      showActivityDate
+    />
+  );
   return (
     <View style={styles.content}>
       <View style={styles.dashboard}>
-        <SavedBudgetHeading budget={budget} focusTarget={headingFocusTarget} />
+        <SavedBudgetHeading
+          budget={budget}
+          focusTarget={headingFocusTarget}
+          centered={!historical}
+        />
         {spending.status === 'ready' ? (
           <>
-            <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
+            {historical ? (
+              <HistoricalBudgetRecap summary={spending.data} hasActivity={hasActivity} />
+            ) : (
+              <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
+            )}
             {spending.error ? (
               <AppText accessibilityRole="alert">
                 Spending refresh failed. Showing the last loaded snapshot. {spending.error}
@@ -59,6 +80,7 @@ export function SavedBudgetOverview({
             ) : null}
           </>
         )}
+        {historical && snapshotNotice}
         <AllocationDashboard
           budget={budget}
           summary={summary}
@@ -66,17 +88,7 @@ export function SavedBudgetOverview({
           onOpenPot={onOpenPot}
         />
       </View>
-      {active && spending.status === 'ready' ? (
-        <SnapshotNotice
-          summary={spending.data}
-          onOpenActivity={onOpenActivity && (() => onOpenActivity(budget.id))}
-          onRefresh={onRetrySpending}
-          refreshing={spending.refreshing}
-          refreshError={spending.error}
-          showAccount={false}
-          showActivityDate
-        />
-      ) : null}
+      {!historical && snapshotNotice}
       {summary?.undatedReviewCount ? (
         <Button
           label={`Review undated records (${summary.undatedReviewCount})`}

@@ -1,8 +1,8 @@
 import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText } from '../../../foundation/components/AppText';
-import { Button } from '../../../foundation/components/Button';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { BankHeader } from '../../../foundation/components/BankHeader';
+import { BackHeader } from '../../../foundation/components/BackHeader';
 import { colors, spacing } from '../../../foundation/theme/theme';
 
 export function SavedBudgetModal({
@@ -35,30 +35,25 @@ export function SavedBudgetModal({
         if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
       }}
     >
-      <SafeAreaView style={styles.root} accessibilityViewIsModal>
-        <ScrollView contentContainerStyle={styles.content}>
+      <SafeAreaProvider>
+        <BankHeader />
+        <SafeAreaView
+          edges={['left', 'right', 'bottom']}
+          style={styles.root}
+          accessibilityViewIsModal
+        >
           <View style={styles.header}>
-            <View
-              style={styles.title}
-              ref={heading}
-              accessible
-              accessibilityRole="header"
-              accessibilityLabel={title}
-            >
-              <AppText variant="title">{title}</AppText>
-            </View>
-            <Button label="Close" variant="secondary" onPress={close} disabled={busy} />
+            <BackHeader title={title} onBack={close} headingRef={heading} disabled={busy} />
           </View>
-          {children}
-        </ScrollView>
-      </SafeAreaView>
+          <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  content: { padding: spacing.screen, gap: spacing.screen, paddingBottom: 40 },
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.medium },
-  title: { flexGrow: 1, flexBasis: '65%' },
+  header: { paddingHorizontal: spacing.screen, paddingVertical: spacing.medium },
+  content: { paddingHorizontal: spacing.screen, gap: spacing.screen, paddingBottom: 40 },
 });

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppText } from './AppText';
 import { ReadMore } from './ReadMore';
 
-it('discloses supporting information and supports Close and platform back', async () => {
+it('discloses supporting information and supports the back arrow and platform back', async () => {
   await render(
     <ReadMore title="About guidance">
       <AppText>Calculation details</AppText>
@@ -18,6 +18,6 @@ it('discloses supporting information and supports Close and platform back', asyn
     false,
   );
   await fireEvent.press(screen.getByRole('button', { name: 'Read more' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen.queryByText('Calculation details')).toBeNull();
 });

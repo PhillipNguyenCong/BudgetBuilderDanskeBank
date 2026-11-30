@@ -1,7 +1,7 @@
 import { ReadMore } from '../../../foundation/components/ReadMore';
 import { useState } from 'react';
 import { AppText } from '../../../foundation/components/AppText';
-import { BackButton } from '../../../foundation/components/BackButton';
+import { BackHeader } from '../../../foundation/components/BackHeader';
 import { Screen } from '../../../foundation/components/Screen';
 import { BudgetEditor } from '../../budget-editor';
 import { samplePlan } from '../model/samplePlan';
@@ -16,10 +16,7 @@ export function WidgetPreviewScreen({
   const [initialPlan] = useState(samplePlan);
   return (
     <Screen>
-      <BackButton onPress={onBack} />
-      <AppText variant="title" accessibilityRole="header">
-        Sample widget editor
-      </AppText>
+      <BackHeader title="Sample widget editor" onBack={onBack} />
       <AppText>Fictional sample · Nothing is saved</AppText>
       <ReadMore title="About this sample">
         <AppText>

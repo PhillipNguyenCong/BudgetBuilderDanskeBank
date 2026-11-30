@@ -1,4 +1,4 @@
-export function formatDkk(amountOere: number): string {
+export function formatDkk(amountOere: number | bigint): string {
   const signed = BigInt(amountOere);
   const amount = signed < 0n ? -signed : signed;
   const whole = String(amount / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

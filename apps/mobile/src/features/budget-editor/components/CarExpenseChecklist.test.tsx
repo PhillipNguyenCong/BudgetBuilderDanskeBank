@@ -162,7 +162,7 @@ it('US-04/05: tyres reserve exact oere and fuel stays out of bill suggestions', 
   expect(screen.getByText('No new bills to add.')).toBeVisible();
   expect(screen.queryByText(/Benzin ·/)).toBeNull();
   expect(screen.queryByDisplayValue('Benzin')).toBeNull();
-  await press('Close');
+  await press('Back');
   await press('Create Auto Budget');
   await yes();
   await press('Review car costs');
