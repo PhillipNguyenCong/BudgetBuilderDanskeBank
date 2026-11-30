@@ -5,7 +5,7 @@ import { billSuggestions } from '../../../tests/billSuggestionFixtures';
 import { BudgetEditor } from './BudgetEditor';
 
 const press = async (name: string) => {
-  if (name === 'Confirm') {
+  if (name === 'Fill in my budget') {
     const noCar = screen.queryByRole('radio', { name: 'No, I do not have a car' });
     if (noCar) await fireEvent.press(noCar);
   }
@@ -35,8 +35,10 @@ it('US-04: requires confirmation before discovery, and Cancel preserves all inpu
     expect(screen.getByLabelText(`${name} row 1 amount in DKK`)).toBeVisible();
   await edit('Savings', '500');
   await press('Create Auto Budget');
-  expect(screen.getByRole('header', { name: 'Create Auto Budget?' })).toBeVisible();
+  expect(screen.getByRole('header', { name: 'Do you have a car?' })).toBeVisible();
   expect(load).not.toHaveBeenCalled();
+  expect(screen.queryByText(/50\/30\/20/)).toBeNull();
+  await press('How we calculate it');
   expect(screen.getByText(/50\/30\/20: bills and groceries/)).toBeVisible();
   expect(screen.getByText(/switch to 85\/5\/10/)).toBeVisible();
   await press('Cancel');
@@ -50,8 +52,17 @@ it('US-03/04: Confirm fills the entire draft, updates guidance and still require
   data.suggestions = [{ ...data.suggestions[0]!, confidence: 'POSSIBLE' }];
   const { view, load, submit } = await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText(/Auto allocation applied using 50\/30\/20/)).toBeVisible();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
+  for (const line of [
+    'Bills 8.000 kr.',
+    'Groceries 2.000 kr.',
+    'Fun 6.000 kr.',
+    'Savings 4.000 kr.',
+  ])
+    expect(screen.getByLabelText(line)).toBeVisible();
+  await press('How we calculated this');
+  expect(screen.getByText(/50\/30\/20/)).toBeVisible();
   expect(screen.queryByTestId('auto-budget-confirmation')).toBeNull();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('2.000');
   expect(screen.getByLabelText('Fun budget row 1 amount in DKK')).toHaveDisplayValue('6.000');
@@ -63,7 +74,7 @@ it('US-03/04: Confirm fills the entire draft, updates guidance and still require
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
   expect(submit).not.toHaveBeenCalled();
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   expect(load).toHaveBeenCalledTimes(1);
   await press('Next');
   await view.rerender(
@@ -97,14 +108,14 @@ it.each([
   data.suggestions = [{ ...data.suggestions[0]!, amountOere }];
   await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText(/Auto allocation applied using 85\/5\/10/)).toBeVisible();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue(groceries);
   expect(screen.getByLabelText('Fun budget row 1 amount in DKK')).toHaveDisplayValue('1.000');
   expect(screen.getByLabelText('Savings row 1 amount in DKK')).toHaveDisplayValue('2.000');
   if (groceries === '0') expect(screen.getByText(/Groceries is zero/)).toBeVisible();
   await edit('Savings', '123');
-  expect(screen.queryByText(/Auto allocation applied using/)).toBeNull();
+  expect(screen.queryByText('Your monthly budget is ready to review')).toBeNull();
   expect(screen.queryByText(/Groceries is zero/)).toBeNull();
   expect(screen.getByLabelText('Savings row 1 amount in DKK')).toHaveDisplayValue('123');
   expect(screen.getByLabelText('Fun budget row 1 amount in DKK')).toHaveDisplayValue('1.000');
@@ -116,7 +127,7 @@ it('US-10: excessive or incomplete bills leave the entire draft unchanged', asyn
   const { load } = await mount(jest.fn(async (_signal: AbortSignal) => data));
   await edit('Savings', '123');
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   expect(await screen.findByText(/Your monthly bills exceed 85%/)).toBeVisible();
   await press('Cancel');
   expect(screen.getByLabelText('Savings row 1 amount in DKK')).toHaveDisplayValue('123');
@@ -130,10 +141,10 @@ it('US-10: failed discovery can retry without saving or dropping manual input', 
   load.mockRejectedValueOnce(new Error('offline'));
   await mount(load);
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   expect(await screen.findByText(/Could not find bills right now/)).toBeVisible();
   await press('Try again');
-  expect(await screen.findByText(/Auto allocation applied using 50\/30\/20/)).toBeVisible();
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
 });
 
@@ -141,7 +152,7 @@ it('US-04: cancelling discovery still allows the first Add bills tap to discover
   const load = jest.fn((_signal: AbortSignal) => new Promise<BillSuggestions>(() => {}));
   await mount(load);
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   await press('Cancel allocation');
   load.mockImplementation(async () => billSuggestions());
   await press('Add bills to Fixed expenses');
@@ -154,8 +165,8 @@ it('US-04/05: auto allocation defaults missing bill frequency to Monthly without
   data.suggestions = [{ ...data.suggestions[0]!, frequency: null }];
   await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText(/Auto allocation applied using 50\/30\/20/)).toBeVisible();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('2.000');
   await press('Edit bills to Fixed expenses');
   expect(
@@ -171,7 +182,7 @@ it('US-10: missing bill amounts leave the draft unchanged and can be completed b
   ];
   const { load } = await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   expect(await screen.findByText(/Some bills need an amount or name/)).toBeVisible();
   await press('Cancel');
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
@@ -184,8 +195,8 @@ it('US-10: missing bill amounts leave the draft unchanged and can be completed b
   ).toBeVisible();
   await press('Close');
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText(/Auto allocation applied using 50\/30\/20/)).toBeVisible();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('2.000');
   expect(load).toHaveBeenCalledTimes(1);
 });
@@ -200,18 +211,18 @@ it('US-04: pending allocation blocks duplicate runs; cancellation ignores late r
   );
   await mount(load);
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText('Finding bills and allocating your budget…')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Finding bills…')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Fill in my budget' })).toBeNull();
   await press('Cancel allocation');
   expect(load.mock.calls[0]![0].aborted).toBe(true);
   await act(() => finish(billSuggestions()));
-  expect(screen.queryByText(/Auto allocation applied/)).toBeNull();
+  expect(screen.queryByText('Your monthly budget is ready to review')).toBeNull();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
   load.mockImplementation(async () => billSuggestions());
   await press('Create Auto Budget');
-  await press('Confirm');
-  expect(await screen.findByText(/Auto allocation applied using 50\/30\/20/)).toBeVisible();
+  await press('Fill in my budget');
+  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
 });
 
@@ -225,9 +236,21 @@ it('US-04: leaving the draft aborts auto allocation even when the loader resolve
   );
   const { view, submit } = await mount(load);
   await press('Create Auto Budget');
-  await press('Confirm');
+  await press('Fill in my budget');
   await view.unmount();
   expect(load.mock.calls[0]![0].aborted).toBe(true);
   await act(() => finish(billSuggestions()));
   expect(submit).not.toHaveBeenCalled();
+});
+
+it('directs missing income back to the editor before asking about a car', async () => {
+  const { load } = await mount();
+  await edit('Income', '');
+  await press('Create Auto Budget');
+  expect(screen.getByText(/in the Income field below/)).toBeVisible();
+  expect(screen.queryByText('Do you have a car?')).toBeNull();
+  expect(load).not.toHaveBeenCalled();
+  await edit('Income', '20000');
+  await press('Create Auto Budget');
+  expect(screen.getByText('Do you have a car?')).toBeVisible();
 });

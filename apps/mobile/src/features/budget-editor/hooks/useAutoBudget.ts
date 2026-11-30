@@ -36,6 +36,7 @@ export function useAutoBudget({
   const [carChoice, setCarChoice] = useState<'yes' | 'no' | null>(null);
   const [checklist, setChecklist] = useState<CarChecklistItem[]>([]);
   const carReview = useRef<{ snapshot: Draft; draft: Draft; data: BillSuggestions } | null>(null);
+  const [incomeIssue, setIncomeIssue] = useState<{ draft: Draft; message: string }>();
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<ReturnType<typeof createAutoAllocationDraft>>();
   const [notes, setNotes] = useState<string[]>([]);
@@ -54,6 +55,16 @@ export function useAutoBudget({
   function open() {
     if (disabled || status !== 'closed') return;
     setError('');
+    try {
+      autoAllocationIncome(draft);
+    } catch (reason) {
+      setIncomeIssue({
+        draft,
+        message: reason instanceof Error ? reason.message : 'Check your monthly income.',
+      });
+      return;
+    }
+    setIncomeIssue(undefined);
     setCarChoice(null);
     setChecklist([]);
     setStatus('confirm');
@@ -98,9 +109,7 @@ export function useAutoBudget({
     onApply(result.draft);
     setOutcome(result);
     setNotes(data.notes);
-    AccessibilityInfo.announceForAccessibility(
-      `Auto allocation applied using ${result.allocation.split}. Review the editable amounts before saving.`,
-    );
+    AccessibilityInfo.announceForAccessibility('Your monthly budget is ready to review.');
     close();
   }
   function finishCarReview() {
@@ -116,6 +125,7 @@ export function useAutoBudget({
   return {
     status,
     error,
+    incomeIssue: incomeIssue?.draft === draft ? incomeIssue.message : undefined,
     outcome,
     notes,
     open,

@@ -7,12 +7,10 @@ FR-07 and NFR-04. This is a deterministic allocation guide, not AI or a forecast
 
 - New budgets contain Income, Fixed expenses, Groceries, Fun budget and Savings in that
   order. Groceries and Fun are independent Spending pots with separate rollover rules.
-- Create Auto Budget opens a confirmation explaining replacement of the draft allocations,
-  inclusion of detected bills and both percentage rules. Cancel changes nothing. Confirm
-  starts discovery and allocation; success fills the draft without another Apply action.
-- The confirmation now requires a car-ownership answer. Yes inserts a car-cost review after
-  discovery and before allocation; No follows the direct flow. See the subsequent
-  [car-checklist criteria](mobile-car-checklist-story.md).
+- Check monthly take-home income before opening the car question. Direct incomplete or invalid income back to the Income field.
+- Ask “Do you have a car?” with an explicit Yes or No. Explain which draft amounts will be replaced and which bill edits are kept. Put the percentage rules under **How we calculate it**.
+- **Review car costs** starts discovery for Yes. **Fill in my budget** starts discovery and applies the editable draft directly for No. See the [car-checklist criteria](mobile-car-checklist-story.md).
+- Show the resulting monthly Bills, Groceries, Fun and Savings amounts in DKK. Keep actionable warnings visible and put the applied rule and source notes under **How we calculated this**.
 - Use entered monthly take-home income and actual monthly-equivalent bills. At or below
   50% bills, Groceries fills the rest of 50%, Fun receives 30% and Savings 20%.
 - Above 50% bills, use 85/5/10: actual bills plus Groceries receive 85%, Fun 5% and
@@ -60,3 +58,5 @@ check, migration, cloud resource, deployment or bank-data upload was performed. 
 keyboard, screen-reader and usability verification remain pending. Automated checks and
 bundling do not establish usability or forecast accuracy. Full AI generation, grocery merchant
 detection and saved-plan editing remain separate work.
+
+The simplified flow was exercised on an iPhone 17 simulator at accessibility-medium text size. The car-cost amount field and decimal keyboard were usable, scrolling dismissed the keyboard, and completing the checklist returned to the editor with the four monthly amounts visible. VoiceOver focus and participant usability remain unverified.

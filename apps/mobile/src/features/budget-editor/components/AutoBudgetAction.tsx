@@ -13,6 +13,9 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../../../foundation/components/AppText';
+import { Disclosure } from '../../../foundation/components/Disclosure';
+import { formatDkk } from '../../budget-shared';
+import { needsCarAnswer } from '../editor/carChecklist';
 import { Button } from '../../../foundation/components/Button';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { useAutoBudget, type AutoBudgetOptions } from '../hooks/useAutoBudget';
@@ -22,6 +25,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
   const {
     status,
     error,
+    incomeIssue,
     outcome,
     notes,
     open,
@@ -53,6 +57,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
   }, [status]);
+  const remaining = checklist.filter(needsCarAnswer).length;
   const possible =
     outcome?.draft.widgets
       .filter((widget) => widget.type === 'FIXED_EXPENSE')
@@ -61,12 +66,11 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
   return (
     <>
       <View
-        ref={trigger}
-        collapsable={false}
         accessibilityElementsHidden={disabled || status !== 'closed'}
         importantForAccessibility={disabled || status !== 'closed' ? 'no-hide-descendants' : 'auto'}
       >
         <Button
+          ref={trigger}
           label="Create Auto Budget"
           variant="secondary"
           disabled={disabled || status !== 'closed'}
@@ -76,6 +80,11 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           }}
         />
       </View>
+      {incomeIssue ? (
+        <AppText accessibilityRole="alert">
+          {incomeIssue} Update your monthly take-home pay in the Income field below.
+        </AppText>
+      ) : null}
       {outcome && outcome.draft === props.draft ? (
         <View
           style={styles.result}
@@ -85,13 +94,25 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
             disabled || status !== 'closed' ? 'no-hide-descendants' : 'auto'
           }
         >
-          <AppText>
-            Auto allocation applied using {outcome.allocation.split}.
-            {outcome.allocation.split === '85/5/10'
-              ? ' Bills exceeded 50% of income, so the fallback guideline was used.'
-              : ''}{' '}
-            Review and edit the amounts before saving.
+          <AppText variant="heading" accessibilityRole="header">
+            Your monthly budget is ready to review
           </AppText>
+          {Object.entries({
+            Bills: outcome.allocation.fixedExpensesOere,
+            Groceries: outcome.allocation.groceriesOere,
+            Fun: outcome.allocation.funOere,
+            Savings: outcome.allocation.savingsOere,
+          }).map(([label, value]) => (
+            <View
+              key={label}
+              accessible
+              accessibilityLabel={label + ' ' + formatDkk(value)}
+              style={styles.amountRow}
+            >
+              <AppText>{label}</AppText>
+              <AppText variant="label">{formatDkk(value)}</AppText>
+            </View>
+          ))}
           {outcome.allocation.groceriesOere === 0 ? (
             <AppText accessibilityRole="alert">
               Groceries is zero. Adjust the amounts to make room for food before saving if needed.
@@ -106,11 +127,19 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           {outcome.allocation.fixedExpensesOere === 0 ? (
             <AppText>No bill amounts were found. Check for missing bills before saving.</AppText>
           ) : null}
-          {notes.map((note, index) => (
-            <AppText key={index} variant="small">
-              {note}
+          <Disclosure label="How we calculated this">
+            <AppText>
+              {outcome.allocation.split === '85/5/10'
+                ? 'Your bills exceed half your income. With 85/5/10, bills and groceries share 85%, Fun gets 5% and Savings gets 10%.'
+                : 'With 50/30/20, bills and groceries share 50% of income, Fun gets 30% and Savings gets 20%.'}{' '}
+              Groceries gets the amount left after bills.
             </AppText>
-          ))}
+            {notes.map((note, index) => (
+              <AppText key={index} variant="small">
+                {note}
+              </AppText>
+            ))}
+          </Disclosure>
         </View>
       ) : null}
       {status !== 'closed' ? (
@@ -138,13 +167,18 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                   <View style={styles.dialog}>
                     <View ref={heading} accessible accessibilityRole="header">
                       <AppText variant="heading">
-                        {status === 'car-review' ? 'Your car expenses' : 'Create Auto Budget?'}
+                        {status === 'car-review'
+                          ? 'Your car expenses'
+                          : status === 'loading'
+                            ? 'Finding bills…'
+                            : 'Do you have a car?'}
                       </AppText>
                     </View>
                     {status === 'car-review' ? (
                       <>
                         <CarExpenseChecklist
                           items={checklist}
+                          remaining={remaining}
                           onChange={(item) =>
                             setChecklist((items) =>
                               items.map((current) => (current.kind === item.kind ? item : current)),
@@ -157,38 +191,18 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                           </AppText>
                         ) : null}
                         <Button
-                          label="Allocate budget"
+                          label="Fill in my budget"
                           onPress={() => {
                             Keyboard.dismiss();
                             finishCarReview();
                           }}
-                          disabled={disabled}
+                          disabled={disabled || remaining > 0}
                         />
                       </>
                     ) : (
                       <>
-                        <AppText>
-                          Include detected recurring and possible bills, preserve edited bills, and
-                          replace your Groceries, Fun budget and Savings amounts. Previously
-                          dismissed bills stay excluded.
-                        </AppText>
-                        <AppText>
-                          50/30/20: bills and groceries share 50% of take-home income, Fun gets 30%,
-                          and Savings gets 20%.
-                        </AppText>
-                        <AppText>
-                          If bills exceed 50%, switch to 85/5/10: bills and groceries share 85%, Fun
-                          gets 5%, and Savings gets 10%. Groceries receives what remains after
-                          bills.
-                        </AppText>
-                        <AppText variant="small">
-                          These are flexible guidelines. Bills above 85% or incomplete data prevent
-                          auto allocation. You can edit the result; nothing is saved until you
-                          choose Create budget on the review page.
-                        </AppText>
                         {status !== 'loading' ? (
                           <View style={styles.question}>
-                            <AppText variant="label">Do you have a car?</AppText>
                             {(['yes', 'no'] as const).map((choice) => (
                               <Pressable
                                 key={choice}
@@ -198,21 +212,44 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                                 }
                                 accessibilityState={{ checked: carChoice === choice }}
                                 onPress={() => setCarChoice(choice)}
-                                style={styles.carChoice}
+                                style={[styles.carChoice, carChoice === choice && styles.selected]}
                               >
                                 <AppText>
                                   {carChoice === choice ? '✓ ' : ''}
-                                  {choice === 'yes' ? 'Yes — review common car costs' : 'No'}
+                                  {choice === 'yes' ? 'Yes' : 'No'}
                                 </AppText>
                               </Pressable>
                             ))}
                           </View>
                         ) : null}
+                        {status !== 'loading' ? (
+                          <>
+                            <AppText>
+                              We use your income and detected bills, including possible bills, to
+                              fill in Groceries, Fun and Savings.
+                            </AppText>
+                            <AppText variant="small">
+                              This replaces those three amounts and keeps your bill edits. You can
+                              adjust everything before saving.
+                            </AppText>
+                            <Disclosure label="How we calculate it">
+                              <AppText>
+                                50/30/20: bills and groceries share 50% of income, Fun gets 30% and
+                                Savings gets 20%.
+                              </AppText>
+                              <AppText>
+                                When bills exceed half your income, we switch to 85/5/10. Bills and
+                                groceries share 85%, Fun gets 5% and Savings gets 10%. Above 85% in
+                                bills, you can allocate manually.
+                              </AppText>
+                            </Disclosure>
+                          </>
+                        ) : null}
                         {status === 'loading' ? (
                           <>
                             <ActivityIndicator accessibilityLabel="Allocating budget" />
                             <AppText accessibilityLiveRegion="polite">
-                              Finding bills and allocating your budget…
+                              Checking your account for recurring and possible bills…
                             </AppText>
                           </>
                         ) : status === 'error' ? (
@@ -222,7 +259,15 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                         ) : null}
                         {status !== 'loading' ? (
                           <Button
-                            label={status === 'error' ? 'Try again' : 'Confirm'}
+                            label={
+                              status === 'error'
+                                ? 'Try again'
+                                : carChoice === 'yes'
+                                  ? 'Review car costs'
+                                  : carChoice === 'no'
+                                    ? 'Fill in my budget'
+                                    : 'Continue'
+                            }
                             onPress={() => void confirm()}
                             disabled={disabled || carChoice === null}
                           />
@@ -254,7 +299,29 @@ const styles = StyleSheet.create({
     padding: spacing.large,
     gap: spacing.medium,
   },
-  result: { gap: spacing.small },
-  question: { gap: spacing.small },
-  carChoice: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.small },
+  amountRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.small,
+    justifyContent: 'space-between',
+  },
+  selected: { backgroundColor: colors.tint, borderColor: colors.blue },
+  result: {
+    gap: spacing.small,
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: spacing.large,
+  },
+  question: { gap: spacing.small, flexDirection: 'row', flexWrap: 'wrap' },
+  carChoice: {
+    flexGrow: 1,
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    minWidth: 72,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.small,
+  },
 });

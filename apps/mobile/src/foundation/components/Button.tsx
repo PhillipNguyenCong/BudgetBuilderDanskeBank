@@ -1,7 +1,9 @@
+import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from './AppText';
 import { colors, spacing } from '../theme/theme';
 type Props = {
+  ref?: Ref<ComponentRef<typeof Pressable>>;
   label: string;
   maxFontSizeMultiplier?: number;
   disabled?: boolean;
@@ -10,6 +12,7 @@ type Props = {
   variant?: 'primary' | 'secondary';
 };
 export function Button({
+  ref,
   label,
   maxFontSizeMultiplier,
   disabled = false,
@@ -19,6 +22,7 @@ export function Button({
 }: Props) {
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}

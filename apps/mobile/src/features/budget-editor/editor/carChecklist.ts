@@ -1,50 +1,49 @@
 import { inferCarExpenseKind } from '@budget-builder/budget-core/allocations';
-import type { CarExpenseKind } from '@budget-builder/contracts';
+import type { BillFrequency, CarExpenseKind } from '@budget-builder/contracts';
 import { draftRow, parseAmount, type Draft, type DraftRow } from './draft';
 
-const categories: { kind: CarExpenseKind; label: string; description: string; reserve: boolean }[] =
-  [
-    {
-      kind: 'VEHICLE_TAX',
-      label: 'Vehicle tax / ejerafgift',
-      reserve: false,
-      description:
-        'Use your vehicle tax amount and payment frequency. The applicable tax depends on your vehicle.',
-    },
-    {
-      kind: 'INSURANCE',
-      label: 'Car insurance',
-      reserve: false,
-      description: 'Use the amount on your car insurance bill.',
-    },
-    {
-      kind: 'FUEL',
-      label: 'Fuel / charging',
-      reserve: true,
-      description: 'Enter the monthly amount you want to set aside for fuel or charging.',
-    },
-    {
-      kind: 'MAINTENANCE',
-      label: 'Service / repairs',
-      reserve: true,
-      description: 'A monthly reserve for servicing and unexpected repairs, not a monthly bill.',
-    },
-    {
-      kind: 'TYRES',
-      label: 'Tyre changes',
-      reserve: true,
-      description: 'A monthly reserve for seasonal tyre changes or storage, not a monthly bill.',
-    },
-    {
-      kind: 'INSPECTION',
-      label: 'Vehicle inspection / syn',
-      reserve: true,
-      description:
-        'Enter a monthly reserve, not the inspection fee. No fee or inspection date is assumed.',
-    },
-  ];
+const categories: {
+  kind: CarExpenseKind;
+  label: string;
+  reserve: boolean;
+  frequency?: BillFrequency;
+}[] = [
+  {
+    kind: 'VEHICLE_TAX',
+    label: 'Vehicle tax / ejerafgift',
+    reserve: false,
+  },
+  {
+    kind: 'INSURANCE',
+    label: 'Car insurance',
+    reserve: false,
+  },
+  {
+    kind: 'FUEL',
+    label: 'Fuel / charging',
+    reserve: true,
+  },
+  {
+    kind: 'MAINTENANCE',
+    label: 'Service / repairs',
+    frequency: 'YEARLY',
+    reserve: false,
+  },
+  {
+    kind: 'TYRES',
+    label: 'Tyre changes',
+    frequency: 'HALF_YEARLY',
+    reserve: false,
+  },
+  {
+    kind: 'INSPECTION',
+    label: 'Vehicle inspection / syn',
+    frequency: 'YEARLY',
+    reserve: false,
+  },
+];
 export type CarChecklistItem = (typeof categories)[number] & {
-  include: boolean;
+  include: boolean | null;
   existingRows: DraftRow[];
   row: DraftRow;
 };
@@ -64,14 +63,14 @@ export function createCarChecklist(draft: Draft): CarChecklistItem[] {
     used.add(id);
     return {
       ...category,
-      include: true,
+      include: null,
       existingRows: rows.filter((row) => inferCarExpenseKind(row) === category.kind),
       row: {
         ...draftRow({
           id,
           label: `${category.label}${category.reserve ? ' reserve' : ''}`,
           amountOere: 0,
-          frequency: 'MONTHLY',
+          frequency: category.frequency ?? 'MONTHLY',
           carExpense: {
             kind: category.kind,
             basis: category.reserve ? 'MONTHLY_RESERVE' : 'PAYMENT',
@@ -92,6 +91,12 @@ export function createCarChecklist(draft: Draft): CarChecklistItem[] {
   });
 }
 
+export function needsCarAnswer(item: CarChecklistItem): boolean {
+  if (item.existingRows.length)
+    return item.existingRows.some((row) => parseAmount(row).amount === undefined);
+  return item.include === null || (item.include && parseAmount(item.row).amount === undefined);
+}
+
 export function applyCarChecklist(draft: Draft, items: CarChecklistItem[]): Draft {
   const fixed = draft.widgets.find((widget) => widget.type === 'FIXED_EXPENSE');
   if (!fixed) throw new Error('A Fixed expenses widget is needed for car costs.');
@@ -103,11 +108,11 @@ export function applyCarChecklist(draft: Draft, items: CarChecklistItem[]): Draf
       );
   }
   const additions = items
-    .filter((item) => !item.existingRows.length && item.include)
+    .filter((item) => !item.existingRows.length && item.include !== false)
     .map((item) => {
-      if (parseAmount(item.row).amount === undefined)
+      if (needsCarAnswer(item))
         throw new Error(
-          `Enter an amount for ${item.label}, or choose Skip this cost. Blank amounts are not zero.`,
+          `Enter an amount for ${item.label}, or choose Skip. Blank amounts are not zero.`,
         );
       return item.row;
     });

@@ -4,7 +4,7 @@ Status: implemented and automatically verified; device checks pending.
 
 ## Acceptance criteria
 
-- Create Auto Budget asks whether the customer has a car before Confirm. No answer is
+- Create Auto Budget asks whether the customer has a car before discovery. No answer is
   preselected. No follows the existing bill discovery/allocation flow.
 - Yes discovers bills, then opens a curated checklist before allocation: vehicle tax /
   ejerafgift, car insurance, fuel/charging, service/repairs, tyre changes and vehicle inspection
@@ -12,9 +12,9 @@ Status: implemented and automatically verified; device checks pending.
 - Recognized existing/detected bills are shown as already included, preserving their labels,
   payment amounts, frequencies and source evidence unless explicitly corrected in the checklist. Missing categories start with blank
   amounts; the customer must enter an amount or explicitly skip each missing category.
+- Show the number of categories awaiting an answer. Group missing or incomplete costs first and show complete detected costs as editable summaries with monthly equivalents. Each missing category offers **Add amount** and **Skip**. Enable **Fill in my budget** once all six categories are addressed.
 - Vehicle tax and insurance accept payment amount/frequency, defaulting to Monthly unless
-  otherwise supplied. Fuel/charging and irregular costs use explicitly labelled monthly
-  planning reserves, not invented payments or inspection schedules.
+  otherwise supplied. Fuel/charging uses a monthly planning reserve. Enter service/repairs and inspection as annual amounts. Enter the price of one tyre change, budgeted twice a year. Show each monthly equivalent. These frequencies are editable defaults. Selecting a different frequency keeps the per-payment amount and updates the monthly equivalent. Existing rows keep their amounts, frequencies and basis.
 - Re-running matches stable car-expense metadata as well as conservative English/Danish
   labels, avoiding duplicate reserves after renamed rows. Generic insurance/service labels
   alone are insufficient evidence. Existing bills are never deleted by answering No or

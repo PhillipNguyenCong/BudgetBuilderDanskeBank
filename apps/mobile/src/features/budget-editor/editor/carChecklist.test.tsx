@@ -11,7 +11,7 @@ function draft() {
   return value;
 }
 
-it('US-04/05: missing car costs are blank, must be completed or skipped, and reserves affect the split', () => {
+it('US-04/05: missing car costs are blank, must be completed or skipped, and annual amounts affect the split', () => {
   const value = draft();
   const checklist = createCarChecklist(value);
   expect(checklist).toHaveLength(6);
@@ -19,7 +19,7 @@ it('US-04/05: missing car costs are blank, must be completed or skipped, and res
   const selected = checklist.map((item) => ({
     ...item,
     include: item.kind === 'INSPECTION',
-    row: { ...item.row, input: item.kind === 'INSPECTION' ? '200' : '' },
+    row: { ...item.row, input: item.kind === 'INSPECTION' ? '2400' : '' },
   }));
   const withCar = applyCarChecklist(value, selected);
   const data = billSuggestions();
@@ -29,9 +29,9 @@ it('US-04/05: missing car costs are blank, must be completed or skipped, and res
   expect(result.allocation.fixedExpensesOere).toBe(1010000);
   expect(validateDraft(result.draft).plan?.pots[0]!.rows[0]).toEqual(
     expect.objectContaining({
-      amountOere: 20000,
-      frequency: 'MONTHLY',
-      carExpense: { kind: 'INSPECTION', basis: 'MONTHLY_RESERVE' },
+      amountOere: 240000,
+      frequency: 'YEARLY',
+      carExpense: { kind: 'INSPECTION', basis: 'PAYMENT' },
     }),
   );
   expect(value.widgets[1]!.rows).toHaveLength(0);
@@ -103,4 +103,20 @@ it('US-04/10: existing missing car amounts can be completed without replacing la
       adjustedByUser: true,
     }),
   );
+});
+
+it('allocates one annual service, one annual inspection and two tyre changes across twelve months', () => {
+  const amounts: Record<string, string> = { MAINTENANCE: '1200', INSPECTION: '1500', TYRES: '150' };
+  const value = draft();
+  const items = createCarChecklist(value).map((item) => ({
+    ...item,
+    include: item.kind in amounts,
+    row: { ...item.row, input: amounts[item.kind] ?? '' },
+  }));
+  const data = billSuggestions();
+  data.suggestions = [];
+  const result = createAutoAllocationDraft(applyCarChecklist(value, items), data, []);
+  expect(result.allocation.fixedExpensesOere).toBe(25000);
+  const bills = validateDraft(result.draft).plan?.pots.find((pot) => pot.type === 'FIXED_EXPENSE');
+  expect(bills?.rows.map((row) => row.frequency)).toEqual(['YEARLY', 'HALF_YEARLY', 'YEARLY']);
 });
