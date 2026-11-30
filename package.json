@@ -11,6 +11,7 @@
     "node": "^22.13.0 || ^24.3.0"
   },
   "scripts": {
+    "evaluate:merchants": "node --import tsx scripts/evaluate-merchant-model.mts",
     "dev:backend": "npm run dev --workspace @budget-builder/backend",
     "test": "npm run build && node scripts/test.mjs",
     "typecheck": "npm run build && npm run typecheck --workspaces",
