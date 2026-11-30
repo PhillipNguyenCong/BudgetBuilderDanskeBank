@@ -11,15 +11,14 @@ function draft() {
   return value;
 }
 
-it('US-04/05: missing car costs are blank, must be completed or skipped, and annual amounts affect the split', () => {
+it('US-04/05: blank costs create no bills and biennial syn can change the allocation split', () => {
   const value = draft();
   const checklist = createCarChecklist(value);
-  expect(checklist).toHaveLength(6);
-  expect(() => applyCarChecklist(value, checklist)).toThrow(/amount|skip/i);
+  expect(checklist).toHaveLength(5);
+  expect(applyCarChecklist(value, checklist).widgets[1]!.rows).toHaveLength(0);
   const selected = checklist.map((item) => ({
     ...item,
-    include: item.kind === 'INSPECTION',
-    row: { ...item.row, input: item.kind === 'INSPECTION' ? '2400' : '' },
+    row: { ...item.row, input: item.kind === 'INSPECTION' ? '4800' : '' },
   }));
   const withCar = applyCarChecklist(value, selected);
   const data = billSuggestions();
@@ -29,8 +28,8 @@ it('US-04/05: missing car costs are blank, must be completed or skipped, and ann
   expect(result.allocation.fixedExpensesOere).toBe(1010000);
   expect(validateDraft(result.draft).plan?.pots[0]!.rows[0]).toEqual(
     expect.objectContaining({
-      amountOere: 240000,
-      frequency: 'YEARLY',
+      amountOere: 480000,
+      frequency: 'EVERY_TWO_YEARS',
       carExpense: { kind: 'INSPECTION', basis: 'PAYMENT' },
     }),
   );
@@ -53,8 +52,7 @@ it('US-04: recognized bills and renamed reserves are preserved without duplicate
     'HALF_YEARLY',
   );
   expect(checklist.find((item) => item.kind === 'INSPECTION')!.existingRows).toHaveLength(1);
-  const selected = checklist.map((item) => ({ ...item, include: false }));
-  const result = applyCarChecklist(value, selected);
+  const result = applyCarChecklist(value, checklist);
   expect(result.widgets[1]!.rows[0]).toEqual(
     expect.objectContaining({
       id: 'tax',
@@ -64,12 +62,7 @@ it('US-04: recognized bills and renamed reserves are preserved without duplicate
     }),
   );
   expect(result.widgets[1]!.rows[1]).toBe(value.widgets[1]!.rows[1]);
-  expect(
-    applyCarChecklist(
-      result,
-      createCarChecklist(result).map((item) => ({ ...item, include: false })),
-    ).widgets[1]!.rows,
-  ).toHaveLength(2);
+  expect(applyCarChecklist(result, createCarChecklist(result)).widgets[1]!.rows).toHaveLength(2);
 });
 
 it('US-04/10: existing missing car amounts can be completed without replacing labels or source evidence', () => {
@@ -88,7 +81,7 @@ it('US-04/10: existing missing car amounts can be completed without replacing la
     originalSuggestion: { label: 'Grøn ejerafgift', amountOere: null, frequency: 'HALF_YEARLY' },
   });
   value.widgets[1]!.rows = [{ ...row, input: '', originalInput: '' }];
-  const items = createCarChecklist(value).map((item) => ({ ...item, include: false }));
+  const items = createCarChecklist(value);
   expect(() => applyCarChecklist(value, items)).toThrow(/Enter the amount/);
   const tax = items.find((item) => item.kind === 'VEHICLE_TAX')!;
   tax.existingRows = tax.existingRows.map((existing) => ({ ...existing, input: '1200' }));
@@ -105,18 +98,30 @@ it('US-04/10: existing missing car amounts can be completed without replacing la
   );
 });
 
-it('allocates one annual service, one annual inspection and two tyre changes across twelve months', () => {
-  const amounts: Record<string, string> = { MAINTENANCE: '1200', INSPECTION: '1500', TYRES: '150' };
+it('combines annual service, biennial syn and half-yearly tyre changes', () => {
+  const amounts: Record<string, string> = { MAINTENANCE: '1200', INSPECTION: '1500', TYRES: '200' };
   const value = draft();
   const items = createCarChecklist(value).map((item) => ({
     ...item,
-    include: item.kind in amounts,
     row: { ...item.row, input: amounts[item.kind] ?? '' },
   }));
   const data = billSuggestions();
   data.suggestions = [];
   const result = createAutoAllocationDraft(applyCarChecklist(value, items), data, []);
-  expect(result.allocation.fixedExpensesOere).toBe(25000);
+  expect(result.allocation.fixedExpensesOere).toBe(19584);
   const bills = validateDraft(result.draft).plan?.pots.find((pot) => pot.type === 'FIXED_EXPENSE');
-  expect(bills?.rows.map((row) => row.frequency)).toEqual(['YEARLY', 'HALF_YEARLY', 'YEARLY']);
+  expect(bills?.rows.map((row) => row.frequency)).toEqual([
+    'EVERY_TWO_YEARS',
+    'HALF_YEARLY',
+    'YEARLY',
+  ]);
+});
+
+it('leaves existing fuel rows intact when the checklist is applied', () => {
+  const value = draft();
+  const fuel = draftRow({ id: 'fuel', label: 'Fuel', amountOere: 30000 });
+  value.widgets[1]!.rows = [fuel];
+  const checklist = createCarChecklist(value);
+  expect(checklist.flatMap((item) => item.existingRows)).toHaveLength(0);
+  expect(applyCarChecklist(value, checklist).widgets[1]!.rows).toEqual([fuel]);
 });

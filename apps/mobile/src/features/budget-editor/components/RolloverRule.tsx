@@ -28,17 +28,19 @@ export function RolloverRule({
   savings,
   onChange,
   showName,
+  compact = false,
 }: {
   widget: DraftWidget;
   savings: DraftWidget[];
   onChange: (widget: DraftWidget) => void;
   showName: boolean;
+  compact?: boolean;
 }) {
   const value = widget.rollover ?? { enabled: false, destination: null, targetPotId: null };
   const selected = value.enabled ? value.destination : 'NONE';
   const set = (rule: Rule) => onChange({ ...widget, rollover: rule });
   return (
-    <View style={styles.group}>
+    <View style={compact ? styles.compactGroup : styles.group}>
       {showName ? <AppText variant="label">{widget.name}</AppText> : null}
       {options.map((option) => {
         const disabled = option.value === 'TO_SAVINGS' && savings.length === 0;
@@ -52,6 +54,7 @@ export function RolloverRule({
             disabled={disabled}
             style={({ pressed }) => [
               styles.option,
+              compact && styles.compactOption,
               checked && styles.selected,
               disabled && styles.disabled,
               pressed && { opacity: 0.7 },
@@ -78,9 +81,11 @@ export function RolloverRule({
             </View>
             <View style={styles.text}>
               <AppText variant="label">{option.label}</AppText>
-              <AppText variant="small" style={styles.description}>
-                {option.description}
-              </AppText>
+              {!compact ? (
+                <AppText variant="small" style={styles.description}>
+                  {option.description}
+                </AppText>
+              ) : null}
             </View>
           </Pressable>
         );
@@ -112,6 +117,7 @@ export function RolloverRule({
 }
 const styles = StyleSheet.create({
   group: { gap: 8 },
+  compactGroup: { gap: 2 },
   option: {
     minHeight: 64,
     flexDirection: 'row',
@@ -122,6 +128,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
   },
+  compactOption: { minHeight: 44, paddingVertical: 6, borderColor: 'transparent' },
   selected: { borderColor: colors.blue, backgroundColor: colors.tint },
   disabled: { opacity: 0.5 },
   radio: {

@@ -101,11 +101,6 @@ export function CreateBudgetScreen({
               <BudgetEditor
                 creationStep={step}
                 onNext={() => setStep('review')}
-                reviewAccount={
-                  flow.state.status === 'ready'
-                    ? `${flow.state.data.account.name} · ${flow.state.data.account.maskedIdentifier ?? 'Identifier unavailable'}`
-                    : undefined
-                }
                 initialPlan={initialPlan}
                 startBlank
                 salarySuggestion={salary?.data}

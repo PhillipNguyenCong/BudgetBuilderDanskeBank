@@ -69,7 +69,7 @@ Mobile Create budget now follows account selection → widget entry → Create b
 
 New budgets have Income, Fixed expenses, Groceries, Fun budget and Savings widgets. **Create Auto Budget** asks about car ownership, offers car-cost review for owners, and fills the editable draft using 50/30/20, or 85/5/10 when bills exceed 50% of take-home income. Actual bills stay unchanged and groceries receives the remaining needs allowance. Bills above 85%, incomplete data or discovery failure leave the draft unchanged. Saving still requires the separate review/Create budget action. See [auto-budget criteria](docs/mobile-auto-budget-story.md).
 
-Auto creation now asks whether the customer has a car. Yes opens a checklist of vehicle tax, insurance, fuel/charging, service/repairs, tyre changes and syn after bill discovery. Existing costs are prefilled; missing costs need an amount or explicit skip. Irregular-cost reserves are labelled monthly planning allocations, not actual payments or price estimates. See [car-checklist criteria](docs/mobile-car-checklist-story.md).
+Auto creation asks whether the customer has a car. Yes opens four optional cost rows after bill discovery: insurance, vehicle tax, syn and tyre changes. Service sits under Other car costs. Existing costs are prefilled and unknown new costs can stay blank. Fuel and pay-as-you-go charging belong in Spending. See [car-checklist criteria](docs/mobile-car-checklist-story.md).
 
 The editor shows live “left to allocate” guidance based on entered amounts. Manual edits never silently redistribute income; the confirmed auto-budget action is explicit. See [allocation guidance](docs/mobile-allocation-guidance-story.md).
 

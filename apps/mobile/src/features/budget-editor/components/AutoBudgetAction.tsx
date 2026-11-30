@@ -12,10 +12,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { AppText } from '../../../foundation/components/AppText';
 import { Disclosure } from '../../../foundation/components/Disclosure';
 import { formatDkk } from '../../budget-shared';
-import { needsCarAnswer } from '../editor/carChecklist';
+import { hasIncompleteCarCost } from '../editor/carChecklist';
 import { Button } from '../../../foundation/components/Button';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { useAutoBudget, type AutoBudgetOptions } from '../hooks/useAutoBudget';
@@ -57,7 +58,12 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
   }, [status]);
-  const remaining = checklist.filter(needsCarAnswer).length;
+  const incompleteCarCosts = checklist.some(hasIncompleteCarCost);
+  const hasFuelBill =
+    status === 'car-review' &&
+    props.draft.widgets.some(
+      (widget) => widget.type === 'FIXED_EXPENSE' && widget.rows.some(isVariableCarCost),
+    );
   const possible =
     outcome?.draft.widgets
       .filter((widget) => widget.type === 'FIXED_EXPENSE')
@@ -178,7 +184,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                       <>
                         <CarExpenseChecklist
                           items={checklist}
-                          remaining={remaining}
+                          hasFuelBill={hasFuelBill}
                           onChange={(item) =>
                             setChecklist((items) =>
                               items.map((current) => (current.kind === item.kind ? item : current)),
@@ -196,7 +202,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                             Keyboard.dismiss();
                             finishCarReview();
                           }}
-                          disabled={disabled || remaining > 0}
+                          disabled={disabled || incompleteCarCosts}
                         />
                       </>
                     ) : (

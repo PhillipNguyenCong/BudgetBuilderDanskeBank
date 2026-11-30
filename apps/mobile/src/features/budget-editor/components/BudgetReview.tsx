@@ -3,87 +3,84 @@ import { monthlyBillAllocation } from '@budget-builder/budget-core/allocations';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { Card } from '../../../foundation/components/Card';
-import { colors } from '../../../foundation/theme/theme';
+import { Disclosure } from '../../../foundation/components/Disclosure';
+import { colors, spacing } from '../../../foundation/theme/theme';
 import { billFrequencyLabels, formatDkk } from '../../budget-shared';
 
-export function BudgetReview({
-  plan,
-  totals,
-  account,
-}: {
-  plan: BudgetPlan;
-  totals: BudgetTotals;
-  account?: string;
-}) {
+export function BudgetReview({ plan, totals }: { plan: BudgetPlan; totals: BudgetTotals }) {
+  const detailedPots = plan.pots.filter((pot) =>
+    pot.type === 'FIXED_EXPENSE' ? pot.rows.length > 0 : pot.rows.length > 1,
+  );
+  const hasIncomeBreakdown = plan.income.rows.length > 1;
+  const hasPossibleBills = plan.pots.some(
+    (pot) =>
+      pot.type === 'FIXED_EXPENSE' &&
+      pot.rows.some((row) => row.suggestionConfidence === 'POSSIBLE'),
+  );
+
   return (
     <Card style={styles.card}>
       <AppText variant="heading" accessibilityRole="header">
-        Budget overview
+        {plan.name}
       </AppText>
       <View style={styles.group}>
-        <AppText variant="label">{plan.name}</AppText>
-        {account ? (
-          <AppText variant="small" style={styles.secondary}>
-            {account}
-          </AppText>
-        ) : null}
-      </View>
-      <Figure label="Income per month" amount={totals.incomeOere} />
-      {plan.income.rows.length > 1
-        ? plan.income.rows.map((row) => (
-            <Figure key={row.id} label={row.label} amount={row.amountOere} />
-          ))
-        : null}
-      {plan.pots.map((pot) => (
-        <View key={pot.id} style={styles.group}>
+        <Figure label="Monthly income" amount={totals.incomeOere} />
+        {plan.pots.map((pot) => (
           <Figure
-            label={
-              pot.type === 'SPENDING'
-                ? plan.pots.filter((p) => p.type === 'SPENDING').length === 1
-                  ? 'Budget per month'
-                  : `${pot.name} per month`
-                : `${pot.name} per month`
-            }
-            amount={totals.pots.find((p) => p.id === pot.id)!.allocationOere}
+            key={pot.id}
+            label={pot.name}
+            amount={totals.pots.find((total) => total.id === pot.id)!.allocationOere}
           />
-          {pot.type === 'FIXED_EXPENSE' ? (
-            <>
-              {!pot.rows.length ? (
-                <AppText variant="small" style={styles.secondary}>
-                  No bills
-                </AppText>
-              ) : null}
-              {pot.rows.map((row) => (
-                <View key={row.id} style={styles.bill}>
-                  {'suggestionConfidence' in row && row.suggestionConfidence === 'POSSIBLE' ? (
-                    <AppText variant="small">Possible bill · review before saving</AppText>
-                  ) : null}
-                  <Figure label={row.label} amount={row.amountOere} />
-                  <AppText variant="small" style={styles.secondary}>
-                    {row.carExpense?.basis === 'MONTHLY_RESERVE'
-                      ? 'Monthly planning reserve'
-                      : billFrequencyLabels[row.frequency ?? 'MONTHLY']}
-                    {row.frequency && row.frequency !== 'MONTHLY'
-                      ? ` · ${formatDkk(monthlyBillAllocation(row.amountOere, row.frequency))}/month`
-                      : ''}
-                  </AppText>
-                </View>
-              ))}
-            </>
-          ) : pot.rows.length > 1 ? (
-            pot.rows.map((row) => <Figure key={row.id} label={row.label} amount={row.amountOere} />)
-          ) : null}
-        </View>
-      ))}
-      <View style={styles.balance}>
-        <Figure label="Income" amount={totals.incomeOere} />
-        <Figure label="Monthly allocation" amount={totals.allocatedOere} />
-        <AppText variant="label">
-          {totals.unallocatedOere === 0
-            ? 'Fully allocated'
-            : 'Return to allocation to balance your budget.'}
-        </AppText>
+        ))}
       </View>
+      <View style={styles.balance}>
+        <Figure label="Total allocated" amount={totals.allocatedOere} />
+        <Figure label="Left to allocate" amount={totals.unallocatedOere} />
+      </View>
+      {hasPossibleBills ? (
+        <AppText variant="small">Review possible bills in Monthly breakdown before saving.</AppText>
+      ) : null}
+      {hasIncomeBreakdown || detailedPots.length > 0 ? (
+        <Disclosure label="Monthly breakdown">
+          {hasIncomeBreakdown ? (
+            <View style={styles.group}>
+              <AppText variant="label" accessibilityRole="header">
+                Income
+              </AppText>
+              {plan.income.rows.map((row) => (
+                <Figure key={row.id} label={row.label} amount={row.amountOere} />
+              ))}
+            </View>
+          ) : null}
+          {detailedPots.map((pot) => (
+            <View key={pot.id} style={styles.group}>
+              <AppText variant="label" accessibilityRole="header">
+                {pot.name}
+              </AppText>
+              {pot.type === 'FIXED_EXPENSE'
+                ? pot.rows.map((row) => (
+                    <View key={row.id} style={styles.bill}>
+                      <Figure label={row.label} amount={row.amountOere} />
+                      <AppText variant="small" style={styles.secondary}>
+                        {row.carExpense?.basis === 'MONTHLY_RESERVE'
+                          ? 'Monthly planning reserve'
+                          : billFrequencyLabels[row.frequency ?? 'MONTHLY']}
+                        {row.frequency && row.frequency !== 'MONTHLY'
+                          ? ` · ${formatDkk(monthlyBillAllocation(row.amountOere, row.frequency))}/month`
+                          : ''}
+                      </AppText>
+                      {row.suggestionConfidence === 'POSSIBLE' ? (
+                        <AppText variant="small">Possible bill · recurrence unconfirmed</AppText>
+                      ) : null}
+                    </View>
+                  ))
+                : pot.rows.map((row) => (
+                    <Figure key={row.id} label={row.label} amount={row.amountOere} />
+                  ))}
+            </View>
+          ))}
+        </Disclosure>
+      ) : null}
     </Card>
   );
 }
@@ -96,8 +93,8 @@ function Figure({ label, amount }: { label: string; amount: number }) {
   );
 }
 const styles = StyleSheet.create({
-  card: { padding: 16, borderRadius: 16, gap: 16 },
-  group: { gap: 8 },
+  card: { padding: spacing.large, borderRadius: 16, gap: spacing.medium },
+  group: { gap: spacing.small },
   figure: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -106,7 +103,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: { flexShrink: 1 },
-  bill: { gap: 2, paddingTop: 8, borderTopWidth: 1, borderColor: colors.line },
+  bill: { gap: 2, paddingVertical: spacing.small },
   secondary: { color: colors.muted },
-  balance: { gap: 8, borderTopWidth: 1, borderColor: colors.line, paddingTop: 12 },
+  balance: {
+    gap: spacing.small,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    paddingTop: spacing.medium,
+  },
 });

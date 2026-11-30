@@ -1,3 +1,4 @@
+import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
@@ -31,6 +32,9 @@ export function BudgetRowEditor({
     <View style={styles.row}>
       {row.suggestionConfidence === 'POSSIBLE' ? (
         <AppText variant="small">Possible bill · review before saving</AppText>
+      ) : null}
+      {isVariableCarCost(row) ? (
+        <AppText variant="small">Fuel and pay-as-you-go charging belong under Spending.</AppText>
       ) : null}
       <View style={[styles.fields, stacked && styles.stacked]}>
         <TextField

@@ -29,7 +29,7 @@ export function BudgetPlanSummary({
       </AppText>
       <AppText variant="small">
         {reviewOnly
-          ? 'Choose what to do with positive money left at the end of the month.'
+          ? 'Choose what to do with money left at month-end.'
           : 'Choose what should happen to positive money left in Budget at month-end.'}
       </AppText>
       {spending.map((widget) => (
@@ -39,13 +39,16 @@ export function BudgetPlanSummary({
           savings={savings}
           onChange={onChange}
           showName={spending.length > 1}
+          compact={reviewOnly}
         />
       ))}
       {!spending.length ? (
         <AppText variant="small">No Budget pot is available for rollover.</AppText>
       ) : null}
       <AppText variant="small">
-        Saved preference only. Automatic month-end processing is not available yet.
+        {reviewOnly
+          ? 'Automatic month-end processing is not available yet.'
+          : 'Saved preference only. Automatic month-end processing is not available yet.'}
       </AppText>
       {result.error ? <AppText accessibilityRole="alert">{result.error}</AppText> : null}
       {!reviewOnly ? (

@@ -3138,7 +3138,8 @@
                                           "MONTHLY",
                                           "QUARTERLY",
                                           "HALF_YEARLY",
-                                          "YEARLY"
+                                          "YEARLY",
+                                          "EVERY_TWO_YEARS"
                                         ]
                                       },
                                       {
@@ -3216,7 +3217,8 @@
                                   "MONTHLY",
                                   "QUARTERLY",
                                   "HALF_YEARLY",
-                                  "YEARLY"
+                                  "YEARLY",
+                                  "EVERY_TWO_YEARS"
                                 ]
                               }
                             },
@@ -3907,7 +3909,8 @@
                                           "MONTHLY",
                                           "QUARTERLY",
                                           "HALF_YEARLY",
-                                          "YEARLY"
+                                          "YEARLY",
+                                          "EVERY_TWO_YEARS"
                                         ]
                                       },
                                       {
@@ -3985,7 +3988,8 @@
                                   "MONTHLY",
                                   "QUARTERLY",
                                   "HALF_YEARLY",
-                                  "YEARLY"
+                                  "YEARLY",
+                                  "EVERY_TWO_YEARS"
                                 ]
                               }
                             },
@@ -4696,7 +4700,8 @@
                                           "MONTHLY",
                                           "QUARTERLY",
                                           "HALF_YEARLY",
-                                          "YEARLY"
+                                          "YEARLY",
+                                          "EVERY_TWO_YEARS"
                                         ]
                                       },
                                       {
@@ -4774,7 +4779,8 @@
                                   "MONTHLY",
                                   "QUARTERLY",
                                   "HALF_YEARLY",
-                                  "YEARLY"
+                                  "YEARLY",
+                                  "EVERY_TWO_YEARS"
                                 ]
                               }
                             },
@@ -5545,7 +5551,8 @@
                                                 "MONTHLY",
                                                 "QUARTERLY",
                                                 "HALF_YEARLY",
-                                                "YEARLY"
+                                                "YEARLY",
+                                                "EVERY_TWO_YEARS"
                                               ]
                                             },
                                             {
@@ -5623,7 +5630,8 @@
                                         "MONTHLY",
                                         "QUARTERLY",
                                         "HALF_YEARLY",
-                                        "YEARLY"
+                                        "YEARLY",
+                                        "EVERY_TWO_YEARS"
                                       ]
                                     }
                                   },
@@ -6446,7 +6454,8 @@
                                               "MONTHLY",
                                               "QUARTERLY",
                                               "HALF_YEARLY",
-                                              "YEARLY"
+                                              "YEARLY",
+                                              "EVERY_TWO_YEARS"
                                             ]
                                           },
                                           {
@@ -6524,7 +6533,8 @@
                                       "MONTHLY",
                                       "QUARTERLY",
                                       "HALF_YEARLY",
-                                      "YEARLY"
+                                      "YEARLY",
+                                      "EVERY_TWO_YEARS"
                                     ]
                                   }
                                 },
@@ -8461,7 +8471,8 @@
                         "MONTHLY",
                         "QUARTERLY",
                         "HALF_YEARLY",
-                        "YEARLY"
+                        "YEARLY",
+                        "EVERY_TWO_YEARS"
                       ]
                     },
                     {

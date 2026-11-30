@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inferCarExpenseKind } from './index.js';
+import { inferCarExpenseKind, isVariableCarCost } from './index.js';
 
 test('US-04/05: car checklist recognizes specific English/Danish bill labels conservatively', () => {
   for (const [label, kind] of [
@@ -35,4 +35,11 @@ test('US-04: stable accepted car metadata survives renamed planning labels', () 
     }),
     'INSPECTION',
   );
+});
+
+test('fuel and charging are variable unless the label identifies a subscription', () => {
+  assert.equal(isVariableCarCost({ label: 'Benzin' }), true);
+  assert.equal(isVariableCarCost({ label: 'EV charging' }), true);
+  assert.equal(isVariableCarCost({ label: 'Opladning abonnement' }), false);
+  assert.equal(isVariableCarCost({ label: 'Charging network' }), false);
 });

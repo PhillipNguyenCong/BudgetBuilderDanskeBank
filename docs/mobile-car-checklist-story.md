@@ -1,43 +1,15 @@
 # Car-expense checklist — US-04 / US-05 / US-10
 
-Status: implemented and automatically verified; device checks pending.
-
 ## Acceptance criteria
 
-- Create Auto Budget asks whether the customer has a car before discovery. No answer is
-  preselected. No follows the existing bill discovery/allocation flow.
-- Yes discovers bills, then opens a curated checklist before allocation: vehicle tax /
-  ejerafgift, car insurance, fuel/charging, service/repairs, tyre changes and vehicle inspection
-  / syn. This is a deterministic checklist, not AI or a guarantee of complete costs.
-- Recognized existing/detected bills are shown as already included, preserving their labels,
-  payment amounts, frequencies and source evidence unless explicitly corrected in the checklist. Missing categories start with blank
-  amounts; the customer must enter an amount or explicitly skip each missing category.
-- Show the number of categories awaiting an answer. Group missing or incomplete costs first and show complete detected costs as editable summaries with monthly equivalents. Each missing category offers **Add amount** and **Skip**. Enable **Fill in my budget** once all six categories are addressed.
-- Vehicle tax and insurance accept payment amount/frequency, defaulting to Monthly unless
-  otherwise supplied. Fuel/charging uses a monthly planning reserve. Enter service/repairs and inspection as annual amounts. Enter the price of one tyre change, budgeted twice a year. Show each monthly equivalent. These frequencies are editable defaults. Selecting a different frequency keeps the per-payment amount and updates the monthly equivalent. Existing rows keep their amounts, frequencies and basis.
-- Re-running matches stable car-expense metadata as well as conservative English/Danish
-  labels, avoiding duplicate reserves after renamed rows. Generic insurance/service labels
-  alone are insufficient evidence. Existing bills are never deleted by answering No or
-  skipping a missing category.
-- Accepted amounts enter Fixed expenses before the existing 50/30/20 or 85/5/10 calculation.
-  Missing amounts, overflow and capacity failures preserve the original draft. Cancel,
-  unmount and stale results apply nothing; explicit budget saving remains separate.
-- Persist only accepted planning rows and their optional category/basis metadata, not a
-  global car-ownership profile. Source-derived costs retain uncertainty/provenance. Unknown
-  amounts are not zero, and no prices or actual car obligations are invented.
+- Create Auto Budget asks whether the customer has a car before discovery. No answer is preselected. No follows the direct bill discovery and allocation flow.
+- Yes opens four optional rows for car insurance, vehicle tax, vehicle inspection and tyre changes. Other car costs contains an optional service row and guidance on loan or lease payments, parking permits, roadside assistance and a repair buffer.
+- New blank rows are omitted. A nonblank amount must be valid, and a new vehicle tax amount requires an explicitly selected frequency. Insurance, inspection, tyre changes and service default to Monthly, Every 2 years, Every 6 months and Yearly respectively. The frequency remains editable and changes only the monthly equivalent. The allocator rounds reserves up to the nearest øre.
+- Recognized existing and detected bills remain editable and retain their labels, source evidence and original amounts and frequencies. Missing amounts on included bills must be completed and possible recurrence stays marked. Stable car-expense metadata prevents duplicate checklist entries when rows are renamed.
+- Clearly identified fuel and pay-as-you-go charging are filtered out when the mobile app adds bill suggestions. Explicit subscriptions remain eligible. Existing fuel rows stay in the draft for review. The checklist creates no fuel reserve and Spending covers these variable costs.
+- Entered costs go into Fixed expenses before the existing allocation calculation. Cancel, validation or capacity failures and stale results preserve the original draft. Only the final Create budget action saves. Costs remain user-entered or source-derived, and car ownership is not persisted.
+- A two-year syn payment keeps its payment amount and frequency through save and reopen. Existing frequencies and legacy monthly reserves remain readable.
 
-## Verification
+## Evaluation
 
-Passed: 94 backend/shared tests, 143 native tests and two synthetic HTTP integration tests.
-Coverage includes conservative category recognition, renamed-row metadata, monthly reserve
-validation, exact allocation/fallback after adding car costs, mandatory Yes/No, explicit skip,
-blank amounts, correction of incomplete detected bills, cancellation, repeated-run deduplication,
-and separate explicit saving. The HTTP flow persists/reopens a monthly syn reserve with its
-category and basis intact while retaining independent Groceries/Fun guidance.
-
-All-workspace typechecking, formatting, generated-contract drift, relative documentation links
-and `git diff --check` passed. iOS and Android Hermes exports passed using the existing Node
-24.22.1 runtime. No database migration, shared-database action, external AI request, data upload
-or deployment was performed. Existing transaction matching/corrections remain unchanged;
-the checklist does not establish complete expense detection or automatically link every future
-car payment. Device layout, keyboard, screen-reader and usability checks remain pending.
+The checklist is a deterministic planning aid. It introduces no vehicle lookup, price estimate or payment schedule. Automated checks cover omissions, fee frequency, exact rounding, existing bill provenance, fuel filtering, cancellation, repeated allocation and save/reopen. The iPhone 18 Pro Max simulator verified the four fields, optional costs disclosure, required tax frequency, tyre reserve and the transition to a populated budget draft. Usability and physical-device accessibility require separate evaluation.

@@ -5,45 +5,30 @@ import { draftRow, parseAmount, type Draft, type DraftRow } from './draft';
 const categories: {
   kind: CarExpenseKind;
   label: string;
-  reserve: boolean;
   frequency?: BillFrequency;
 }[] = [
+  { kind: 'INSURANCE', label: 'Car insurance / bilforsikring', frequency: 'MONTHLY' },
   {
     kind: 'VEHICLE_TAX',
     label: 'Vehicle tax / ejerafgift',
-    reserve: false,
-  },
-  {
-    kind: 'INSURANCE',
-    label: 'Car insurance',
-    reserve: false,
-  },
-  {
-    kind: 'FUEL',
-    label: 'Fuel / charging',
-    reserve: true,
-  },
-  {
-    kind: 'MAINTENANCE',
-    label: 'Service / repairs',
-    frequency: 'YEARLY',
-    reserve: false,
-  },
-  {
-    kind: 'TYRES',
-    label: 'Tyre changes',
-    frequency: 'HALF_YEARLY',
-    reserve: false,
   },
   {
     kind: 'INSPECTION',
-    label: 'Vehicle inspection / syn',
+    label: 'Inspection / syn',
+    frequency: 'EVERY_TWO_YEARS',
+  },
+  {
+    kind: 'TYRES',
+    label: 'Tyre changes / dækskift',
+    frequency: 'HALF_YEARLY',
+  },
+  {
+    kind: 'MAINTENANCE',
+    label: 'Service / workshop check',
     frequency: 'YEARLY',
-    reserve: false,
   },
 ];
-export type CarChecklistItem = (typeof categories)[number] & {
-  include: boolean | null;
+export type CarChecklistItem = Pick<(typeof categories)[number], 'kind' | 'label'> & {
   existingRows: DraftRow[];
   row: DraftRow;
 };
@@ -62,26 +47,24 @@ export function createCarChecklist(draft: Draft): CarChecklistItem[] {
     while (used.has(id)) id = `${base}-${suffix++}`;
     used.add(id);
     return {
-      ...category,
-      include: null,
+      kind: category.kind,
+      label: category.label,
       existingRows: rows.filter((row) => inferCarExpenseKind(row) === category.kind),
       row: {
         ...draftRow({
           id,
-          label: `${category.label}${category.reserve ? ' reserve' : ''}`,
+          label: category.label,
           amountOere: 0,
-          frequency: category.frequency ?? 'MONTHLY',
+          ...(category.frequency ? { frequency: category.frequency } : {}),
           carExpense: {
             kind: category.kind,
-            basis: category.reserve ? 'MONTHLY_RESERVE' : 'PAYMENT',
+            basis: 'PAYMENT',
           },
           source: {
             kind: 'USER',
             recordIds: [],
             period: null,
-            explanation: category.reserve
-              ? `User-entered monthly reserve for ${category.label}. This is a planning allocation, not an observed payment or payment schedule.`
-              : `User-entered ${category.label} payment amount and frequency; no price was estimated.`,
+            explanation: `User-entered ${category.label} payment amount and frequency.`,
           },
         }),
         input: '',
@@ -91,10 +74,13 @@ export function createCarChecklist(draft: Draft): CarChecklistItem[] {
   });
 }
 
-export function needsCarAnswer(item: CarChecklistItem): boolean {
+export function hasIncompleteCarCost(item: CarChecklistItem): boolean {
   if (item.existingRows.length)
     return item.existingRows.some((row) => parseAmount(row).amount === undefined);
-  return item.include === null || (item.include && parseAmount(item.row).amount === undefined);
+  return (
+    item.row.input.trim() !== '' &&
+    (parseAmount(item.row).amount === undefined || !item.row.frequency)
+  );
 }
 
 export function applyCarChecklist(draft: Draft, items: CarChecklistItem[]): Draft {
@@ -108,12 +94,10 @@ export function applyCarChecklist(draft: Draft, items: CarChecklistItem[]): Draf
       );
   }
   const additions = items
-    .filter((item) => !item.existingRows.length && item.include !== false)
+    .filter((item) => !item.existingRows.length && item.row.input.trim() !== '')
     .map((item) => {
-      if (needsCarAnswer(item))
-        throw new Error(
-          `Enter an amount for ${item.label}, or choose Skip. Blank amounts are not zero.`,
-        );
+      if (hasIncompleteCarCost(item))
+        throw new Error(`Check the amount and payment frequency for ${item.label}.`);
       return item.row;
     });
   if (fixed.rows.length + additions.length > 1000)
@@ -128,7 +112,7 @@ export function applyCarChecklist(draft: Draft, items: CarChecklistItem[]): Draf
               ...widget.rows.map((row) => {
                 const current = edited.get(row.id) ?? row;
                 const kind = inferCarExpenseKind(current);
-                return !kind || current.carExpense
+                return !kind || kind === 'FUEL' || current.carExpense
                   ? current
                   : { ...current, carExpense: { kind, basis: 'PAYMENT' as const } };
               }),

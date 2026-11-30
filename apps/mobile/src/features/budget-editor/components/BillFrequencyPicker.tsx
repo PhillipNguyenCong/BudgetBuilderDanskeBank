@@ -11,14 +11,21 @@ export function BillFrequencyPicker({
   row,
   prefix,
   onChange,
+  requireFrequency = false,
+  optionalAmount = false,
 }: {
   row: DraftRow;
   prefix: string;
   onChange: (row: DraftRow) => void;
+  requireFrequency?: boolean;
+  optionalAmount?: boolean;
 }) {
   const [choosingFrequency, setChoosingFrequency] = useState(false);
-  const frequency = row.frequency ?? 'MONTHLY';
+  const frequency = row.frequency ?? (requireFrequency ? undefined : 'MONTHLY');
+  const label = frequency ? billFrequencyLabels[frequency] : 'Choose frequency';
   const parsed = parseAmount(row);
+  const hasInput = row.input.trim() !== '';
+  const showMonthly = (hasInput || !optionalAmount) && (frequency !== 'MONTHLY' || parsed.error);
   if (row.carExpense?.basis === 'MONTHLY_RESERVE')
     return <AppText variant="small">Monthly reserve · not a monthly bill</AppText>;
   return (
@@ -26,22 +33,24 @@ export function BillFrequencyPicker({
       <View style={styles.frequencyRow}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${prefix} frequency: ${billFrequencyLabels[frequency]}`}
+          accessibilityLabel={`${prefix} frequency: ${label}`}
           accessibilityState={{ expanded: choosingFrequency }}
           style={({ pressed }) => [styles.frequencyButton, pressed && styles.pressed]}
           onPress={() => setChoosingFrequency(!choosingFrequency)}
         >
           <AppText variant="small" style={styles.action}>
-            {billFrequencyLabels[frequency]} ▾
+            {label} ▾
           </AppText>
         </Pressable>
-        {frequency !== 'MONTHLY' || (row.input.trim() && parsed.error) ? (
+        {showMonthly ? (
           <AppText variant="small" style={styles.monthly}>
-            {parsed.amount !== undefined
-              ? `${formatDkk(monthlyBillAllocation(parsed.amount, frequency))}/month`
-              : row.input.trim()
+            {parsed.amount === undefined
+              ? hasInput
                 ? 'Check amount'
-                : 'Amount not entered'}
+                : 'Amount not entered'
+              : frequency
+                ? `${formatDkk(monthlyBillAllocation(parsed.amount, frequency))}/month`
+                : 'Frequency required'}
           </AppText>
         ) : null}
       </View>

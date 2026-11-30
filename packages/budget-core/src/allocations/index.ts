@@ -1,12 +1,18 @@
 import type { BudgetPlan, BudgetTotals, BillFrequency } from '@budget-builder/contracts';
-export { inferCarExpenseKind } from './car-expenses.js';
+export { inferCarExpenseKind, isVariableCarCost } from './car-expenses.js';
 export { plannedWeeklyDkk } from './spending-period.js';
 export class AllocationError extends Error {
   constructor(public readonly code: 'AMOUNT_OVERFLOW' | 'OVER_ALLOCATED') {
     super(code);
   }
 }
-const frequencyMonths = { MONTHLY: 1n, QUARTERLY: 3n, HALF_YEARLY: 6n, YEARLY: 12n } as const;
+const frequencyMonths: Record<BillFrequency, bigint> = {
+  MONTHLY: 1n,
+  QUARTERLY: 3n,
+  HALF_YEARLY: 6n,
+  YEARLY: 12n,
+  EVERY_TWO_YEARS: 24n,
+};
 /** Round each bill up to the nearest oere; never modify its payment amount. */
 export function monthlyBillAllocation(
   amountOere: number,

@@ -1,4 +1,5 @@
 import type { BillSuggestion } from '@budget-builder/contracts';
+import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { billIdentityKeys, billMerchantKeys } from '@budget-builder/budget-core/bill-matching';
 import { draftRow, type Draft } from './draft';
 export function remainingBillSuggestions(
@@ -10,6 +11,7 @@ export function remainingBillSuggestions(
     .filter((widget) => widget.type === 'FIXED_EXPENSE')
     .flatMap((widget) => widget.rows);
   return suggestions.filter((suggestion) => {
+    if (isVariableCarCost(suggestion)) return false;
     const identity = billIdentityKeys(suggestion.match);
     if (identity.some((key) => dismissed.includes(key))) return false;
     return !rows.some((row) =>

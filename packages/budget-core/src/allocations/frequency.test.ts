@@ -8,6 +8,7 @@ test('bill frequencies derive equal monthly allocations without changing payment
   assert.equal(monthlyBillAllocation(90000, 'QUARTERLY'), 30000);
   assert.equal(monthlyBillAllocation(180000, 'HALF_YEARLY'), 30000);
   assert.equal(monthlyBillAllocation(360000, 'YEARLY'), 30000);
+  assert.equal(monthlyBillAllocation(720000, 'EVERY_TWO_YEARS'), 30000);
   const plan = BudgetPlanSchema.parse(createBudgetExample.plan);
   const fixed = plan.pots.find((p) => p.type === 'FIXED_EXPENSE')!;
   fixed.rows = [
@@ -25,6 +26,8 @@ test('bill frequencies derive equal monthly allocations without changing payment
 
 test('bill rounding uses exact oere and handles zero, boundaries and aggregate overflow', () => {
   assert.equal(monthlyBillAllocation(100, 'QUARTERLY'), 34);
+  assert.equal(monthlyBillAllocation(20000, 'HALF_YEARLY'), 3334);
+  assert.equal(monthlyBillAllocation(10000, 'EVERY_TWO_YEARS'), 417);
   assert.equal(monthlyBillAllocation(1, 'YEARLY'), 1);
   assert.equal(monthlyBillAllocation(0, 'YEARLY'), 0);
   const max = Number.MAX_SAFE_INTEGER;

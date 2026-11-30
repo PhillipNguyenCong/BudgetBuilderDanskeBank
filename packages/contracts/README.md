@@ -14,7 +14,7 @@ Planning rows optionally preserve `originalSuggestion` (original label and exact
 
 Spending pots optionally carry `purpose: 'GROCERIES' | 'FUN'`, with each purpose allowed at most once per budget. Both remain Spending pots with independent rollover preferences. The Fun-purpose pot is the unmatched-spending default; plans without it retain the legacy first-Spending-pot fallback. Fixed-expense rows optionally preserve `suggestionConfidence: 'RECURRING' | 'POSSIBLE'` so uncertain recurrence remains visible after saving. All additions are backward-compatible optional JSONB plan fields and need no migration or new endpoint.
 
-Fixed-expense rows optionally carry `frequency`: `MONTHLY`, `QUARTERLY`, `HALF_YEARLY` or `YEARLY`. Missing frequency means monthly. `amountOere` is the amount per payment; totals contain monthly allocations. Income, spending and savings rows reject frequency. Fixed-expense original-suggestion metadata may also preserve the original frequency. Older monthly plans remain valid without changes.
+Fixed-expense rows optionally carry `frequency`: `MONTHLY`, `QUARTERLY`, `HALF_YEARLY`, `YEARLY` or `EVERY_TWO_YEARS`. Missing frequency means monthly. `amountOere` is the amount per payment; totals contain monthly allocations. Income, spending and savings rows reject frequency. Fixed-expense original-suggestion metadata may also preserve the original frequency. Older monthly plans remain valid without changes.
 
 Manual and auto-budget creation use Monthly without extra confirmation when a detected bill has no frequency. Explicit non-monthly frequencies remain unchanged. The accepted planning row uses `MONTHLY`, while an unknown original-suggestion frequency remains null rather than becoming confirmed source evidence.
 

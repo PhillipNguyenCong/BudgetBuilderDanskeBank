@@ -54,10 +54,11 @@ it('allows explicit zero income and allocations to proceed', async () => {
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 });
 
-it('lists every bill in the read-only review without exposing editable fields', async () => {
+it('lists every bill in the monthly breakdown without exposing editable fields', async () => {
   const plan = structuredClone(createBudgetExample.plan);
   await render(<BudgetEditor initialPlan={plan} creationStep="review" onSubmit={jest.fn()} />);
   const bills = plan.pots.filter((pot) => pot.type === 'FIXED_EXPENSE').flatMap((pot) => pot.rows);
+  await fireEvent.press(screen.getByRole('button', { name: 'Monthly breakdown' }));
   for (const bill of bills) expect(screen.getByText(bill.label)).toBeVisible();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByLabelText('Budget name')).toBeNull();

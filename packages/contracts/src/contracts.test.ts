@@ -46,7 +46,7 @@ test('published user profile example validates and does not expose account field
 test('frequency is optional and valid only on fixed-expense rows', () => {
   const legacy = structuredClone(createBudgetExample);
   assert.deepEqual(CreateBudgetSchema.parse(legacy), legacy);
-  for (const frequency of ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY']) {
+  for (const frequency of ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY', 'EVERY_TWO_YEARS']) {
     const input = structuredClone(legacy);
     const fixed = input.plan.pots.find((p) => p.type === 'FIXED_EXPENSE')!;
     Object.assign(fixed.rows[0]!, { frequency });

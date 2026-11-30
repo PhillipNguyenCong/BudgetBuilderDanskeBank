@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { monthlyBillAllocation } from '@budget-builder/budget-core/allocations';
 import { AppText } from '../../../foundation/components/AppText';
 import { Disclosure } from '../../../foundation/components/Disclosure';
@@ -7,28 +7,30 @@ import { TextField } from '../../../foundation/components/TextField';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { billFrequencyLabels, formatDkk } from '../../budget-shared';
 import { isAmountInput, parseAmount, type DraftRow } from '../editor/draft';
-import type { CarChecklistItem } from '../editor/carChecklist';
+import { hasIncompleteCarCost, type CarChecklistItem } from '../editor/carChecklist';
 import { BillFrequencyPicker } from './BillFrequencyPicker';
 
 function CostFields({
   row,
+  label,
   prefix,
+  requireFrequency,
+  optionalAmount,
   onChange,
 }: {
   row: DraftRow;
+  label: string;
   prefix: string;
+  requireFrequency?: boolean;
+  optionalAmount?: boolean;
   onChange: (row: DraftRow) => void;
 }) {
   const unit =
-    row.carExpense?.basis === 'MONTHLY_RESERVE'
-      ? 'DKK / month to set aside'
-      : row.carExpense?.kind === 'TYRES'
-        ? 'DKK per tyre change'
-        : 'DKK / payment';
+    row.carExpense?.basis === 'MONTHLY_RESERVE' ? 'Amount per month' : 'Amount per payment';
   return (
     <>
       <TextField
-        label={unit}
+        label={label}
         accessibilityLabel={prefix + ' amount in DKK'}
         accessibilityHint={unit}
         value={row.input}
@@ -36,156 +38,158 @@ function CostFields({
         maxLength={24}
         returnKeyType="done"
         submitBehavior="blurAndSubmit"
-        placeholder="Enter amount"
+        appearance="bubble"
+        placeholder={unit}
+        placeholderTextColor={colors.muted}
+        suffix={row.input.trim() ? 'kr.' : undefined}
         error={parseAmount(row).error}
         onChangeText={(input) => {
           if (isAmountInput(input)) onChange({ ...row, input });
         }}
       />
-      <BillFrequencyPicker row={row} prefix={prefix} onChange={onChange} />
+      <BillFrequencyPicker
+        row={row}
+        prefix={prefix}
+        requireFrequency={requireFrequency ?? false}
+        optionalAmount={optionalAmount ?? false}
+        onChange={onChange}
+      />
     </>
+  );
+}
+
+function CarCostRow({
+  item,
+  onChange,
+}: {
+  item: CarChecklistItem;
+  onChange: (item: CarChecklistItem) => void;
+}) {
+  // Keep incomplete detected bills open while the user fills in their amounts.
+  const [openRows] = useState(
+    () =>
+      new Set(
+        item.existingRows
+          .filter((row) => parseAmount(row).amount === undefined)
+          .map((row) => row.id),
+      ),
+  );
+  return (
+    <View style={styles.item}>
+      {item.existingRows.length ? (
+        <>
+          <AppText variant="label">{item.label}</AppText>
+          {item.existingRows.map((row, index) => {
+            const amount = parseAmount(row).amount;
+            const frequency = row.frequency ?? 'MONTHLY';
+            const fields = (
+              <CostFields
+                row={row}
+                label={row.label}
+                prefix={item.label + ' included bill ' + (index + 1)}
+                onChange={(value) =>
+                  onChange({
+                    ...item,
+                    existingRows: item.existingRows.map((current) =>
+                      current.id === row.id ? value : current,
+                    ),
+                  })
+                }
+              />
+            );
+            return (
+              <View key={row.id} style={styles.group}>
+                {amount !== undefined ? (
+                  <AppText variant="small">
+                    {row.carExpense?.basis === 'MONTHLY_RESERVE'
+                      ? formatDkk(amount) + ' monthly reserve'
+                      : formatDkk(amount) +
+                        ' · ' +
+                        billFrequencyLabels[frequency] +
+                        (frequency === 'MONTHLY'
+                          ? ''
+                          : ' · ' + formatDkk(monthlyBillAllocation(amount, frequency)) + '/month')}
+                  </AppText>
+                ) : (
+                  <AppText variant="small">Enter the amount for this included bill.</AppText>
+                )}
+                {row.suggestionConfidence === 'POSSIBLE' ? (
+                  <AppText variant="small">Possible bill · recurrence unconfirmed</AppText>
+                ) : null}
+                {row.sourceFrequencyKnown === false ? (
+                  <AppText variant="small">Payment frequency unconfirmed</AppText>
+                ) : null}
+                {openRows.has(row.id) ? (
+                  fields
+                ) : (
+                  <Disclosure label={'Edit ' + row.label}>{fields}</Disclosure>
+                )}
+              </View>
+            );
+          })}
+        </>
+      ) : (
+        <CostFields
+          row={item.row}
+          label={item.label}
+          prefix={item.label}
+          requireFrequency={item.kind === 'VEHICLE_TAX'}
+          optionalAmount
+          onChange={(row) => onChange({ ...item, row })}
+        />
+      )}
+    </View>
   );
 }
 
 export function CarExpenseChecklist({
   items,
-  remaining,
+  hasFuelBill,
   onChange,
 }: {
   items: CarChecklistItem[];
-  remaining: number;
+  hasFuelBill: boolean;
   onChange: (item: CarChecklistItem) => void;
 }) {
-  // Keep groups stable while typing so a completed amount never moves the focused field.
-  const [needsInput] = useState(
-    () =>
-      new Set(
-        items
-          .filter(
-            (item) =>
-              !item.existingRows.length ||
-              item.existingRows.some((row) => parseAmount(row).amount === undefined),
-          )
-          .map((item) => item.kind),
-      ),
-  );
+  const service = items.find((item) => item.kind === 'MAINTENANCE');
   return (
-    <View style={styles.content}>
-      <AppText accessibilityLiveRegion="polite">
-        {remaining === 0
-          ? 'All car costs reviewed'
-          : remaining + (remaining === 1 ? ' category needs' : ' categories need') + ' an answer'}
-      </AppText>
-      {[true, false].map((needs) => {
-        const group = items.filter((item) => needsInput.has(item.kind) === needs);
-        if (!group.length) return null;
-        return (
-          <View key={String(needs)} style={styles.content}>
-            <AppText variant="label" accessibilityRole="header">
-              {needs ? 'Needs your input' : 'Already included'}
-            </AppText>
-            {group.map((item) => (
-              <View key={item.kind} style={styles.item}>
-                <AppText variant="label">{item.label}</AppText>
-                {item.existingRows.length ? (
-                  item.existingRows.map((row, index) => {
-                    const amount = parseAmount(row).amount;
-                    const fields = (
-                      <CostFields
-                        row={row}
-                        prefix={item.label + ' included bill ' + (index + 1)}
-                        onChange={(value) =>
-                          onChange({
-                            ...item,
-                            existingRows: item.existingRows.map((current) =>
-                              current.id === row.id ? value : current,
-                            ),
-                          })
-                        }
-                      />
-                    );
-                    return (
-                      <View key={row.id} style={styles.content}>
-                        <AppText>{row.label}</AppText>
-                        {amount !== undefined ? (
-                          <AppText variant="small">
-                            {row.carExpense?.basis === 'MONTHLY_RESERVE'
-                              ? formatDkk(amount) + ' monthly reserve'
-                              : formatDkk(amount) +
-                                ' · ' +
-                                billFrequencyLabels[row.frequency ?? 'MONTHLY'] +
-                                ' · ' +
-                                formatDkk(monthlyBillAllocation(amount, row.frequency)) +
-                                '/month'}
-                          </AppText>
-                        ) : null}
-                        {row.suggestionConfidence === 'POSSIBLE' ? (
-                          <AppText variant="small">Possible bill · recurrence unconfirmed</AppText>
-                        ) : null}
-                        {needs ? (
-                          fields
-                        ) : (
-                          <Disclosure label={'Edit ' + row.label}>{fields}</Disclosure>
-                        )}
-                      </View>
-                    );
-                  })
-                ) : (
-                  <>
-                    <View style={styles.choices}>
-                      {[true, false].map((include) => {
-                        const label = include ? 'Add amount' : 'Skip';
-                        return (
-                          <Pressable
-                            key={label}
-                            accessibilityRole="radio"
-                            accessibilityLabel={item.label + ': ' + label}
-                            accessibilityState={{ checked: item.include === include }}
-                            onPress={() => onChange({ ...item, include })}
-                            style={[styles.choice, item.include === include && styles.selected]}
-                          >
-                            <AppText>
-                              {item.include === include ? '✓ ' : ''}
-                              {label}
-                            </AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    {item.include ? (
-                      <CostFields
-                        row={item.row}
-                        prefix={item.label}
-                        onChange={(row) => onChange({ ...item, row })}
-                      />
-                    ) : null}
-                  </>
-                )}
-              </View>
-            ))}
-          </View>
-        );
-      })}
+    <View style={styles.group}>
+      <AppText variant="small">Enter what you pay. You can leave unknown costs blank.</AppText>
+      {items
+        .filter((item) => item.kind !== 'MAINTENANCE')
+        .map((item) => (
+          <CarCostRow key={item.kind} item={item} onChange={onChange} />
+        ))}
+      <Disclosure label="Other car costs">
+        {service ? <CarCostRow item={service} onChange={onChange} /> : null}
+        <AppText variant="small">
+          Add loan or lease payments, parking permits and roadside assistance in Fixed expenses if
+          you pay them separately.
+        </AppText>
+        <AppText variant="small">
+          Consider setting aside savings for repairs and replacement tyres.
+        </AppText>
+      </Disclosure>
+      {service && hasIncompleteCarCost(service) ? (
+        <AppText variant="small" accessibilityRole="alert">
+          Check the service amount under Other car costs.
+        </AppText>
+      ) : null}
+      <AppText variant="small">Budget for fuel and pay-as-you-go charging under Spending.</AppText>
+      {hasFuelBill ? (
+        <AppText variant="small" accessibilityRole="alert">
+          Fuel or charging is already in Fixed expenses. Review that bill in the editor.
+        </AppText>
+      ) : null}
     </View>
   );
 }
 const styles = StyleSheet.create({
-  content: { gap: spacing.small },
+  group: { gap: spacing.small },
   item: {
     gap: spacing.small,
-    paddingVertical: spacing.medium,
-    borderBottomWidth: 1,
+    paddingTop: spacing.small,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.medium },
-  choice: {
-    minHeight: 44,
-    minWidth: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing.medium,
-    borderRadius: 12,
-    backgroundColor: colors.canvas,
-  },
-  selected: { backgroundColor: colors.tint },
 });

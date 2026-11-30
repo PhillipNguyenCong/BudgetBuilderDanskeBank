@@ -10,7 +10,7 @@ const aliases: Record<CarExpenseKind, readonly string[]> = {
     'miljøafgift',
   ],
   INSURANCE: ['car insurance', 'motor insurance', 'bilforsikring'],
-  FUEL: ['fuel', 'ev charging', 'brændstof', 'benzin', 'diesel', 'opladning'],
+  FUEL: ['fuel', 'petrol', 'gasoline', 'ev charging', 'brændstof', 'benzin', 'diesel', 'opladning'],
   MAINTENANCE: ['car service', 'car repairs', 'bilservice', 'bilreparation', 'bilreparationer'],
   TYRES: [
     'tyre changes',
@@ -41,4 +41,11 @@ export function inferCarExpenseKind(row: {
     aliases[kind].some((alias) => label.includes(` ${phrase(alias)} `)),
   );
   return found.length === 1 ? found[0]! : null;
+}
+
+export function isVariableCarCost(row: Parameters<typeof inferCarExpenseKind>[0]): boolean {
+  return (
+    inferCarExpenseKind(row) === 'FUEL' &&
+    !/\b(?:abonnement|subscription)\b/.test(phrase(row.label))
+  );
 }

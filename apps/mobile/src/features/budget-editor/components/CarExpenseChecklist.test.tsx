@@ -5,14 +5,6 @@ import { billSuggestions } from '../../../tests/billSuggestionFixtures';
 import { BudgetEditor } from './BudgetEditor';
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
-const labels = [
-  'Vehicle tax / ejerafgift',
-  'Car insurance',
-  'Fuel / charging',
-  'Service / repairs',
-  'Tyre changes',
-  'Vehicle inspection / syn',
-];
 const yes = () => fireEvent.press(screen.getByRole('radio', { name: 'Yes, I have a car' }));
 async function mount(data: BillSuggestions = billSuggestions()) {
   const load = jest.fn(async (_signal: AbortSignal) => data);
@@ -30,12 +22,6 @@ async function mount(data: BillSuggestions = billSuggestions()) {
   await fireEvent.changeText(screen.getByLabelText('Income row 1 amount in DKK'), '20000');
   return { load, save, view };
 }
-async function skipMissing(except?: string) {
-  for (const label of labels) {
-    const skip = screen.queryByRole('radio', { name: `${label}: Skip` });
-    if (skip && label !== except) await fireEvent.press(skip);
-  }
-}
 
 it('US-04: requires an explicit car answer before discovery and cancellation changes nothing', async () => {
   const { load } = await mount();
@@ -51,7 +37,7 @@ it('US-04: requires an explicit car answer before discovery and cancellation cha
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
 });
 
-it('US-04/05: keeps detected half-yearly tax, changes the annual syn default to quarterly and uses the fallback before saving', async () => {
+it('US-04/05: keeps detected half-yearly tax, edits syn frequency and uses the fallback before saving', async () => {
   const data = billSuggestions();
   data.suggestions = [
     data.suggestions[0]!,
@@ -68,8 +54,7 @@ it('US-04/05: keeps detected half-yearly tax, changes the annual syn default to 
   await yes();
   await press('Review car costs');
   expect(await screen.findByRole('header', { name: 'Your car expenses' })).toBeVisible();
-  expect(screen.getByText('Grøn ejerafgift')).toBeVisible();
-  expect(screen.getByText('5 categories need an answer')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Edit Grøn ejerafgift' })).toBeVisible();
   expect(screen.getByText(/200 kr.\/month/)).toBeVisible();
   await press('Edit Grøn ejerafgift');
   expect(
@@ -78,17 +63,10 @@ it('US-04/05: keeps detected half-yearly tax, changes the annual syn default to 
     }),
   ).toBeVisible();
   expect(save).not.toHaveBeenCalled();
-  await skipMissing('Vehicle inspection / syn');
-  await fireEvent.press(
-    screen.getByRole('radio', { name: 'Vehicle inspection / syn: Add amount' }),
-  );
-  await fireEvent.changeText(
-    screen.getByLabelText('Vehicle inspection / syn amount in DKK'),
-    '6000',
-  );
-  expect(screen.getByText('500 kr./month')).toBeVisible();
-  await press('Vehicle inspection / syn frequency: Yearly');
-  await fireEvent.press(screen.getByRole('radio', { name: 'Vehicle inspection / syn: Quarterly' }));
+  await fireEvent.changeText(screen.getByLabelText('Inspection / syn amount in DKK'), '6000');
+  expect(screen.getByText('250 kr./month')).toBeVisible();
+  await press('Inspection / syn frequency: Every 2 years');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Inspection / syn: Quarterly' }));
   expect(screen.getByText('2.000 kr./month')).toBeVisible();
   await press('Fill in my budget');
   expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
@@ -125,47 +103,78 @@ it('US-04/05: keeps detected half-yearly tax, changes the annual syn default to 
   );
 });
 
-it('US-10: missing car costs need input or explicit skipping; cancel retains the original draft', async () => {
+it('US-10: blank costs can be left blank, entered tax needs a frequency and cancel retains the draft', async () => {
   await mount();
   await press('Create Auto Budget');
   await yes();
   await press('Review car costs');
   await screen.findByRole('header', { name: 'Your car expenses' });
-  expect(screen.queryByLabelText('Vehicle tax / ejerafgift amount in DKK')).toBeNull();
-  await fireEvent.press(
-    screen.getByRole('radio', { name: 'Vehicle tax / ejerafgift: Add amount' }),
-  );
-  expect(screen.getByLabelText('Vehicle tax / ejerafgift amount in DKK')).toHaveDisplayValue('');
+  expect(screen.getByRole('button', { name: 'Fill in my budget' })).toBeEnabled();
+  expect(screen.queryByLabelText('Service / workshop check amount in DKK')).toBeNull();
+  await press('Other car costs');
+  expect(screen.getByLabelText('Service / workshop check amount in DKK')).toHaveDisplayValue('');
+  const tax = screen.getByLabelText('Vehicle tax / ejerafgift amount in DKK');
+  expect(tax).toHaveDisplayValue('');
+  await fireEvent.changeText(tax, '1200');
   expect(screen.getByRole('button', { name: 'Fill in my budget' })).toBeDisabled();
+  expect(screen.getByText('Frequency required')).toBeVisible();
+  await press('Vehicle tax / ejerafgift frequency: Choose frequency');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Vehicle tax / ejerafgift: Yearly' }));
+  expect(screen.getByRole('button', { name: 'Fill in my budget' })).toBeEnabled();
+  expect(screen.getByText('100 kr./month')).toBeVisible();
   await press('Cancel');
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
   expect(screen.getByRole('button', { name: 'Add bills to Fixed expenses' })).toBeVisible();
 });
 
-it('US-04: repeated runs include the annual inspection fee once without asking for its amount again', async () => {
+it('US-04: repeated runs include the syn payment once', async () => {
   await mount();
   await press('Create Auto Budget');
   await yes();
   await press('Review car costs');
   await screen.findByRole('header', { name: 'Your car expenses' });
-  await skipMissing('Vehicle inspection / syn');
-  await fireEvent.press(
-    screen.getByRole('radio', { name: 'Vehicle inspection / syn: Add amount' }),
-  );
-  await fireEvent.changeText(
-    screen.getByLabelText('Vehicle inspection / syn amount in DKK'),
-    '1200',
-  );
+  await fireEvent.changeText(screen.getByLabelText('Inspection / syn amount in DKK'), '2400');
   await press('Fill in my budget');
   await press('Create Auto Budget');
   await yes();
   await press('Review car costs');
   await screen.findByRole('header', { name: 'Your car expenses' });
-  expect(screen.getByRole('button', { name: 'Edit Vehicle inspection / syn' })).toBeVisible();
-  expect(screen.queryByLabelText('Vehicle inspection / syn amount in DKK')).toBeNull();
-  await skipMissing();
+  expect(screen.getByRole('button', { name: 'Edit Inspection / syn' })).toBeVisible();
+  expect(screen.queryByLabelText('Inspection / syn amount in DKK')).toBeNull();
   await press('Fill in my budget');
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('1.801');
+});
+
+it('US-04/05: tyres reserve exact oere and fuel stays out of bill suggestions', async () => {
+  const data = billSuggestions();
+  data.suggestions = [
+    {
+      ...data.suggestions[0]!,
+      label: 'Benzin',
+      amountOere: 45000,
+      frequency: 'MONTHLY',
+    },
+  ];
+  await mount(data);
+  await press('Add bills to Fixed expenses');
+  await screen.findByRole('button', { name: 'Suggestion details' });
+  await press('Suggestion details');
+  expect(screen.getByText('No new bills to add.')).toBeVisible();
+  expect(screen.queryByText(/Benzin ·/)).toBeNull();
+  expect(screen.queryByDisplayValue('Benzin')).toBeNull();
+  await press('Close');
+  await press('Create Auto Budget');
+  await yes();
+  await press('Review car costs');
+  await screen.findByRole('header', { name: 'Your car expenses' });
+  await fireEvent.changeText(
+    screen.getByLabelText('Car insurance / bilforsikring amount in DKK'),
+    '560',
+  );
+  await fireEvent.changeText(screen.getByLabelText('Tyre changes / dækskift amount in DKK'), '200');
+  expect(screen.getByText('33,34 kr./month')).toBeVisible();
+  await press('Fill in my budget');
+  expect(screen.getByLabelText('Bills 593,34 kr.')).toBeVisible();
 });
 
 it('keeps a possible bill editable when its missing amount needs correction', async () => {
@@ -183,10 +192,10 @@ it('keeps a possible bill editable when its missing amount needs correction', as
   await press('Create Auto Budget');
   await yes();
   await press('Review car costs');
-  expect(await screen.findByText('6 categories need an answer')).toBeVisible();
-  expect(screen.getByText('Possible bill · recurrence unconfirmed')).toBeVisible();
-  await skipMissing();
-  const field = screen.getByLabelText('Car insurance included bill 1 amount in DKK');
+  expect(await screen.findByText('Possible bill · recurrence unconfirmed')).toBeVisible();
+  const field = screen.getByLabelText(
+    'Car insurance / bilforsikring included bill 1 amount in DKK',
+  );
   await fireEvent.changeText(field, '240000');
   await press('Fill in my budget');
   expect(screen.getByText(/Your monthly bills exceed 85%/)).toBeVisible();

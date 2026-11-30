@@ -33,11 +33,9 @@ export function BudgetEditor({
   loadBillSuggestions,
   creationStep,
   onNext,
-  reviewAccount,
 }: {
   creationStep?: 'allocate' | 'review';
   onNext?: () => void;
-  reviewAccount?: string;
   initialPlan: BudgetPlan;
   salarySuggestion?: SalarySuggestion | undefined;
   onDirty?: () => void;
@@ -130,27 +128,24 @@ export function BudgetEditor({
           <AppText accessibilityLiveRegion="polite">Saving budget…</AppText>
         </>
       ) : null}
-      <View
-        style={styles.content}
-        pointerEvents={busy || autoActive ? 'none' : 'auto'}
-        accessibilityElementsHidden={busy || !!overlay || autoActive}
-        importantForAccessibility={busy || overlay || autoActive ? 'no-hide-descendants' : 'auto'}
-      >
-        {!inReview ? (
-          <>
-            <TextField
-              keyboardDone
-              label="Budget name"
-              value={draft.name}
-              maxLength={100}
-              placeholder="e.g. Everyday budget"
-              onChangeText={(name) => {
-                if (!autoActiveRef.current) update({ ...draft, name });
-              }}
-            />
-          </>
-        ) : null}
-      </View>
+      {!inReview ? (
+        <View
+          pointerEvents={busy || autoActive ? 'none' : 'auto'}
+          accessibilityElementsHidden={busy || !!overlay || autoActive}
+          importantForAccessibility={busy || overlay || autoActive ? 'no-hide-descendants' : 'auto'}
+        >
+          <TextField
+            keyboardDone
+            label="Budget name"
+            value={draft.name}
+            maxLength={100}
+            placeholder="e.g. Everyday budget"
+            onChangeText={(name) => {
+              if (!autoActiveRef.current) update({ ...draft, name });
+            }}
+          />
+        </View>
+      ) : null}
       {creationStep === 'allocate' ? (
         <AutoBudgetAction
           draft={draft}
@@ -187,6 +182,9 @@ export function BudgetEditor({
             />
           </>
         ) : null}
+        {inReview && allocationResult.plan && allocationResult.totals ? (
+          <BudgetReview plan={allocationResult.plan} totals={allocationResult.totals} />
+        ) : null}
         {!creationStep || inReview ? (
           <BudgetPlanSummary
             result={result}
@@ -197,13 +195,6 @@ export function BudgetEditor({
               Keyboard.dismiss();
               setReviewSavings(true);
             }}
-          />
-        ) : null}
-        {inReview && allocationResult.plan && allocationResult.totals ? (
-          <BudgetReview
-            plan={allocationResult.plan}
-            totals={allocationResult.totals}
-            account={reviewAccount}
           />
         ) : null}
         {creationStep === 'allocate' ? (

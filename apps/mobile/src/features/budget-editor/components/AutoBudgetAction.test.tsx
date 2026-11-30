@@ -87,7 +87,12 @@ it('US-03/04: Confirm fills the entire draft, updates guidance and still require
     />,
   );
   expect(screen.getAllByRole('radio', { name: /Keep unallocated/ })).toHaveLength(2);
-  expect(screen.getByText('Possible bill · review before saving')).toBeVisible();
+  expect(
+    screen.getByText('Review possible bills in Monthly breakdown before saving.'),
+  ).toBeVisible();
+  expect(screen.queryByText('Possible bill · recurrence unconfirmed')).toBeNull();
+  await press('Monthly breakdown');
+  expect(screen.getByText('Possible bill · recurrence unconfirmed')).toBeVisible();
   await press('Create budget');
   expect(submit).toHaveBeenCalledTimes(1);
   expect(submit.mock.calls[0]![0].pots.map((p: { name: string }) => p.name)).toEqual([

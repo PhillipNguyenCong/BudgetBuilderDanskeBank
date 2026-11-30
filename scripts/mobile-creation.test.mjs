@@ -129,7 +129,7 @@ test('native feature API creates and reopens a manual budget against an isolated
   }
 });
 
-test('auto budget discovers bills, persists two spending purposes and reopens their separate guides', async () => {
+test('auto budget saves a two-year syn payment and reopens separate spending guides', async () => {
   const source = {
     meta: { generatedAt: '2026-09-15T12:00:00Z', period: { from: '2026-07-01', to: '2026-09-15' } },
     account: { id: 'auto-account', name: 'Synthetic auto account', currency: 'DKK' },
@@ -194,11 +194,11 @@ test('auto budget discovers bills, persists two spending purposes and reopens th
     const prepared = prepareAutoBills(draft, bills, []);
     const carCosts = createCarChecklist(prepared).map((item) => ({
       ...item,
-      include: item.kind === 'INSPECTION',
-      row: { ...item.row, input: '100' },
+      row: { ...item.row, input: item.kind === 'INSPECTION' ? '2400' : '' },
     }));
     const result = createAutoAllocationDraft(applyCarChecklist(prepared, carCosts), bills, []);
     assert.equal(result.allocation.split, '85/5/10');
+    assert.equal(result.allocation.fixedExpensesOere, 1310000);
     assert.equal((await listBudgets()).length, 0);
     const accepted = validateDraft(result.draft);
     assert.equal(accepted.error, undefined);
@@ -208,9 +208,9 @@ test('auto budget discovers bills, persists two spending purposes and reopens th
     const inspection = saved.plan.pots
       .find((pot) => pot.type === 'FIXED_EXPENSE')
       .rows.find((row) => row.carExpense?.kind === 'INSPECTION');
-    assert.equal(inspection.amountOere, 10000);
-    assert.equal(inspection.frequency, 'MONTHLY');
-    assert.equal(inspection.carExpense.basis, 'MONTHLY_RESERVE');
+    assert.equal(inspection.amountOere, 240000);
+    assert.equal(inspection.frequency, 'EVERY_TWO_YEARS');
+    assert.equal(inspection.carExpense.basis, 'PAYMENT');
     assert.deepEqual((await listBudgets())[0], saved);
     assert.deepEqual(
       saved.plan.pots.filter((pot) => pot.type === 'SPENDING').map((pot) => pot.purpose),

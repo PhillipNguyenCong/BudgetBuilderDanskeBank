@@ -18,7 +18,13 @@ export const BudgetRowSchema = z.strictObject({
     .optional(),
   adjustedByUser: z.boolean().optional(),
 });
-export const BillFrequencySchema = z.enum(['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY']);
+export const BillFrequencySchema = z.enum([
+  'MONTHLY',
+  'QUARTERLY',
+  'HALF_YEARLY',
+  'YEARLY',
+  'EVERY_TWO_YEARS',
+]);
 export type BillFrequency = z.infer<typeof BillFrequencySchema>;
 export const BillMatchSchema = z.strictObject({
   merchantKeys: z.array(z.string().trim().min(1).max(200)).min(1).max(20),

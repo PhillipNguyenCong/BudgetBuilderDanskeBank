@@ -242,9 +242,18 @@ it('US-03/04: Next requires a complete zero remainder and does not save', async 
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(api.create).not.toHaveBeenCalled();
   expect(screen.getByRole('header', { name: 'Review budget' })).toBeVisible();
-  expect(screen.getByText('Fully allocated')).toBeVisible();
+  expect(screen.getByText('Monthly income')).toBeVisible();
+  expect(screen.getByText('Total allocated')).toBeVisible();
+  expect(screen.getByText('Left to allocate')).toBeVisible();
+  expect(screen.getAllByText('Everyday · ••1234')).toHaveLength(1);
+  expect(screen.queryByText('Rent')).toBeNull();
+  const breakdown = screen.getByRole('button', { name: 'Monthly breakdown' });
+  expect(breakdown.props.accessibilityState.expanded).toBe(false);
+  await fireEvent.press(breakdown);
   expect(screen.getByText('Rent')).toBeVisible();
   expect(screen.getByText('Monthly')).toBeVisible();
+  await fireEvent.press(breakdown);
+  expect(screen.queryByText('Rent')).toBeNull();
   expect(screen.queryByLabelText('Income row 1 amount in DKK')).toBeNull();
 });
 
@@ -261,6 +270,7 @@ it('US-04/11: review lists irregular bills and Back preserves amounts, frequenci
   await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   await fireEvent.changeText(screen.getByLabelText('Savings row 1 amount in DKK'), '12000');
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Monthly breakdown' }));
   expect(screen.getByText('Quarterly · 4.000 kr./month')).toBeVisible();
   expect(screen.getAllByText('12.000 kr.')).toHaveLength(2);
   await fireEvent.press(
