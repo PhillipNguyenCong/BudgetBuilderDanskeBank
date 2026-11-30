@@ -80,6 +80,30 @@ export function allocateAutoBudget(
   };
 }
 
+export function allocateFromSpendingHistory(
+  incomeOere: number,
+  bills: readonly { amountOere: number; frequency?: BillFrequency | undefined }[],
+  history: { groceriesOere: number; funOere: number },
+) {
+  if (!Number.isSafeInteger(incomeOere) || incomeOere <= 0)
+    throw new AutoAllocationError('INVALID_INCOME');
+  const fixedExpensesOere = total(
+    bills.map((bill) => monthlyBillAllocation(bill.amountOere, bill.frequency)),
+  );
+  const available = incomeOere - fixedExpensesOere;
+  if (available < 0) return { shortfallOere: -available } as const;
+  const groceriesOere = Math.min(available, history.groceriesOere);
+  const funOere = Math.min(available - groceriesOere, history.funOere);
+  return {
+    split: 'HISTORY',
+    incomeOere,
+    fixedExpensesOere,
+    groceriesOere,
+    funOere,
+    savingsOere: available - groceriesOere - funOere,
+  } as const;
+}
+
 export type DraftAmount = number | null | 'invalid';
 export type PotProgress = {
   id: string;

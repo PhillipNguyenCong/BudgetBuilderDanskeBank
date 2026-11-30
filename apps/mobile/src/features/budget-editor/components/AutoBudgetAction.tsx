@@ -133,13 +133,33 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           {outcome.allocation.fixedExpensesOere === 0 ? (
             <AppText>No bill amounts were found. Check for missing bills before saving.</AppText>
           ) : null}
-          <Disclosure label="How we calculated this">
-            <AppText>
-              {outcome.allocation.split === '85/5/10'
-                ? 'Your bills exceed half your income. With 85/5/10, bills and groceries share 85%, Fun gets 5% and Savings gets 10%.'
-                : 'With 50/30/20, bills and groceries share 50% of income, Fun gets 30% and Savings gets 20%.'}{' '}
-              Groceries gets the amount left after bills.
+          {outcome.history &&
+          (outcome.history.funOere > outcome.allocation.funOere ||
+            outcome.history.groceriesOere > outcome.allocation.groceriesOere) ? (
+            <AppText accessibilityRole="alert">
+              To fit your income, Fun was reduced by{' '}
+              {formatDkk(outcome.history.funOere - outcome.allocation.funOere)}
+              {' and Groceries by '}
+              {formatDkk(outcome.history.groceriesOere - outcome.allocation.groceriesOere)}.
             </AppText>
+          ) : null}
+          <Disclosure label="How we calculated this">
+            {outcome.history ? (
+              <AppText>
+                Used median monthly spending from {outcome.history.from} to {outcome.history.to}.
+                Bills were reserved first and the remaining amount is suggested for Savings.{' '}
+                {outcome.history.reviewCount} records need review, including{' '}
+                {formatDkk(outcome.history.excludedOere)} in known debits excluded from the
+                calculation.
+              </AppText>
+            ) : (
+              <AppText>
+                {outcome.allocation.split === '85/5/10'
+                  ? 'Your bills exceed half your income. With 85/5/10, bills and groceries share 85%, Fun gets 5% and Savings gets 10%.'
+                  : 'With 50/30/20, bills and groceries share 50% of income, Fun gets 30% and Savings gets 20%.'}{' '}
+                Groceries gets the amount left after bills.
+              </AppText>
+            )}
             {notes.map((note, index) => (
               <AppText key={index} variant="small">
                 {note}
@@ -231,8 +251,8 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                         {status !== 'loading' ? (
                           <>
                             <AppText>
-                              We use your income and detected bills, including possible bills, to
-                              fill in Groceries, Fun and Savings.
+                              We use your income, bills and available spending history to fill in
+                              Groceries, Fun and Savings.
                             </AppText>
                             <AppText variant="small">
                               This replaces those three amounts and keeps your bill edits. You can
@@ -240,8 +260,8 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                             </AppText>
                             <Disclosure label="How we calculate it">
                               <AppText>
-                                50/30/20: bills and groceries share 50% of income, Fun gets 30% and
-                                Savings gets 20%.
+                                Fallback for limited history, 50/30/20: bills and groceries share
+                                50% of income, Fun gets 30% and Savings gets 20%.
                               </AppText>
                               <AppText>
                                 When bills exceed half your income, we switch to 85/5/10. Bills and

@@ -1,3 +1,4 @@
+import { scheduledCashOutlook } from '@budget-builder/budget-core';
 import {
   SpendingSummarySchema,
   TransactionCorrectionSchema,
@@ -103,10 +104,12 @@ export class SpendingService {
       data,
       date,
       sourceCutoff,
+      today,
       availableMonths,
       startMonth,
       currentMonth,
       calculated,
+      corrections,
       snapshotVersion,
     };
   }
@@ -116,17 +119,71 @@ export class SpendingService {
       data,
       date,
       sourceCutoff,
+      today,
       availableMonths,
       startMonth,
       currentMonth,
       calculated: c,
+      corrections,
       snapshotVersion,
     } = await this.view(ownerId, id, month);
+    const prior = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+    prior.setUTCMonth(prior.getUTCMonth() - 1);
+    const priorStart = prior.toISOString().slice(0, 10);
+    prior.setUTCDate(Number(date.slice(8, 10)));
+    const priorThrough = prior.toISOString().slice(0, 10);
+    let spendingChange: {
+      potId: string;
+      differenceOere: number;
+      currentThrough: string;
+      priorThrough: string;
+    } | null = null;
+    if (
+      data.quality.coverage.from &&
+      data.quality.coverage.from <= priorStart &&
+      sourceCutoff >= date &&
+      priorThrough.slice(0, 7) === priorStart.slice(0, 7)
+    ) {
+      const previous = calculateLiveBudgetSnapshot({
+        plan: budget.plan,
+        accountId: budget.accountId,
+        transactions: data.transactions,
+        corrections,
+        date: priorThrough,
+        coverage: data.quality.coverage,
+      });
+      for (const { potId, numbers } of c.pots) {
+        const baseline = previous.pots.find((pot) => pot.potId === potId)?.numbers;
+        if (!baseline || numbers.reviewAffectingCount || baseline.reviewAffectingCount) continue;
+        const differenceOere = numbers.recordedSpendingOere - baseline.recordedSpendingOere;
+        if (
+          differenceOere &&
+          Number.isSafeInteger(differenceOere) &&
+          (!spendingChange || Math.abs(differenceOere) > Math.abs(spendingChange.differenceOere))
+        )
+          spendingChange = { potId, differenceOere, currentThrough: date, priorThrough };
+      }
+    }
     return SpendingSummarySchema.parse({
       budget,
       account: data.account,
       snapshotDate: date,
       sourceSnapshotDate: sourceCutoff,
+      spendingChange,
+      cashOutlook:
+        date === today && today === sourceCutoff && data.account.updatedAt
+          ? scheduledCashOutlook({
+              date,
+              accountId: budget.accountId,
+              bookedBalanceOere:
+                new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' }).format(
+                  new Date(data.account.updatedAt),
+                ) === date
+                  ? data.account.bookedBalanceOere
+                  : null,
+              payments: data.payments,
+            })
+          : null,
       availableMonths,
       startMonth,
       currentMonth,

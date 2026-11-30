@@ -1,3 +1,5 @@
+import { reconcileTransactions } from '../live-budget/reconcile.js';
+import { spendingMerchant } from '../live-budget/merchant.js';
 import { createHash } from 'node:crypto';
 import type {
   BillFrequency,
@@ -66,10 +68,15 @@ export function discoverBills(input: {
     keys.forEach((key) => value!.keys.add(key));
     return value;
   }
-  for (const tx of new Map(input.transactions.map((t) => [t.id, t])).values()) {
+  const priorYear = Number(input.date.slice(0, 4)) - 1;
+  const lookback = `${priorYear}${input.date.slice(4)}`;
+  for (const record of reconcileTransactions(input.transactions, input.accountId)) {
+    const tx = record.transaction;
+    if (!record.selected || tx.status === 'CANCELLED' || spendingMerchant(tx)) continue;
     if (tx.accountId !== input.accountId || tx.direction === 'CREDIT' || tx.transferEvidence)
       continue;
     if (
+      record.conflictingSourceVersions ||
       tx.direction !== 'DEBIT' ||
       (tx.status !== 'BOOKED' && tx.status !== 'PENDING') ||
       tx.amountOere === null ||
@@ -77,6 +84,7 @@ export function discoverBills(input: {
       tx.amountOere < 0 ||
       !tx.date ||
       tx.date > input.date ||
+      tx.date < lookback ||
       (input.coverage.from && tx.date < input.coverage.from) ||
       (input.coverage.to && tx.date > input.coverage.to) ||
       tx.issues.some((issue) => issue.code === 'SOURCE_ID_COLLISION')
@@ -124,17 +132,25 @@ export function discoverBills(input: {
     );
     const cadence = frequency(evidence);
     const known = [...group.keys].some((key) => key.startsWith('known:'));
+    const billLike =
+      known ||
+      evidence.some((record) =>
+        /forsikring|insurance|abonnement|ejerafgift/i.test(
+          `${record.text} ${record.counterparty ?? ''}`,
+        ),
+      );
     const latest = evidence.at(-1);
     const payment = group.payments.sort((a, b) =>
       (a.expectedDate ?? '9999').localeCompare(b.expectedDate ?? '9999'),
     )[0];
-    if (!cadence && !payment && !known) continue;
+    if (!cadence && !payment && !billLike) continue;
     const amounts = evidence.map((tx) => BigInt(tx.amountOere!));
     const low = amounts.reduce((a, b) => (a < b ? a : b), amounts[0] ?? 0n);
     const high = amounts.reduce((a, b) => (a > b ? a : b), 0n);
     const consistent = (high - low) * 100n <= (high * 5n > 10000n ? high * 5n : 10000n);
     const bookedCadence = frequency(txs);
-    const recurring = !!bookedCadence && consistent && (known || txs.length >= 3);
+    const recurring =
+      !!bookedCadence && consistent && (billLike || bookedCadence === 'YEARLY' || txs.length >= 3);
     const record = latest ?? payment!;
     const label =
       knownMerchant(`${record.text} ${record.counterparty ?? ''}`) ??

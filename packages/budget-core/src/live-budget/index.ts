@@ -1,3 +1,4 @@
+import { spendingMerchant } from './merchant.js';
 import {
   DateSchema,
   type BudgetPlan,
@@ -204,15 +205,24 @@ function classify(input: SnapshotInput): ActivityDraft[] {
           ambiguous = true;
           reason = 'Several pots match this transaction. Its spending attribution is uncertain.';
         } else {
-          potId = found[0]?.id ?? defaultPot;
+          const merchant = spendingMerchant(tx);
+          const merchantPot = merchant && spending.find((pot) => pot.purpose === merchant);
+          potId = found[0]?.id ?? (merchantPot ? merchantPot.id : defaultPot);
+          ambiguous =
+            !found.length &&
+            !merchant &&
+            spending.some((pot) => pot.purpose === 'GROCERIES') &&
+            spending.some((pot) => pot.purpose === 'FUN');
           kind = potId ? 'EXPENSE' : 'UNKNOWN';
           reason = found.length
             ? 'Automatically matched a saved pot or bill label.'
-            : defaultPot
-              ? spending.some((pot) => pot.purpose === 'FUN')
-                ? 'Automatically assigned to Fun (default spending pot).'
-                : 'Automatically assigned to the first spending pot (default).'
-              : 'There is no spending pot for unmatched transactions.';
+            : merchantPot
+              ? 'Automatically matched a recognised retailer.'
+              : defaultPot
+                ? spending.some((pot) => pot.purpose === 'FUN')
+                  ? 'Automatically assigned to Fun (default spending pot).'
+                  : 'Automatically assigned to the first spending pot (default).'
+                : 'There is no spending pot for unmatched transactions.';
         }
       }
     }

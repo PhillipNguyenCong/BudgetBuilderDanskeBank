@@ -1,7 +1,7 @@
 import type { BankDataProvider } from '../../infrastructure/banking/bank-data-provider.js';
 import type { PageQuery } from '@budget-builder/contracts';
 import { notFound } from '../../shared/errors.js';
-import { discoverBills, suggestSalary } from '@budget-builder/budget-core';
+import { discoverBills, spendingHistory, suggestSalary } from '@budget-builder/budget-core';
 export class AccountService {
   constructor(private readonly provider: BankDataProvider) {}
   async list(ownerId: string) {
@@ -52,17 +52,20 @@ export class AccountService {
       data.quality.coverage.to && data.quality.coverage.to < cutoff
         ? data.quality.coverage.to
         : cutoff;
+    const input = {
+      accountId,
+      transactions: data.transactions,
+      payments: data.payments,
+      date,
+      coverage: data.quality.coverage,
+    };
+    const bills = discoverBills(input);
     return {
       accountId,
       snapshotDate: date,
       quality: data.quality,
-      ...discoverBills({
-        accountId,
-        transactions: data.transactions,
-        payments: data.payments,
-        date,
-        coverage: data.quality.coverage,
-      }),
+      ...bills,
+      spendingHistory: spendingHistory({ ...input, bills: bills.suggestions }),
     };
   }
   async payments(ownerId: string, accountId: string, q: PageQuery) {

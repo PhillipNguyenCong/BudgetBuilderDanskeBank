@@ -6,12 +6,14 @@ import { validateDraft } from '../editor/draft';
 
 export function BudgetSubmission({
   onSubmit,
+  submitLabel,
   result,
   busy,
   submitDisabled,
   reviewed,
   onReview,
 }: {
+  submitLabel?: string | undefined;
   onSubmit?: (plan: BudgetPlan) => void;
   result: ReturnType<typeof validateDraft>;
   busy: boolean;
@@ -22,7 +24,7 @@ export function BudgetSubmission({
   return (
     <>
       <Button
-        label={onSubmit ? 'Create budget' : 'Review draft'}
+        label={onSubmit ? (submitLabel ?? 'Create budget') : 'Review draft'}
         disabled={busy || submitDisabled || !!result.error || !result.plan}
         onPress={() => {
           if (onSubmit && result.plan && !result.error) {

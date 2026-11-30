@@ -54,6 +54,7 @@ export function SavedBudgetsReady({
           headingFocusTarget={heading}
           spending={spending}
           onRetrySpending={onRetrySpending}
+          onPlanSaved={onRetry}
           onOpenPot={onOpenPot}
           onOpenActivity={onOpenActivity}
           onOpenUndated={onOpenUndated}

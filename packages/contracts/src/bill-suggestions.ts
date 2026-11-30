@@ -24,5 +24,17 @@ export const BillSuggestionsSchema = z.strictObject({
   quality: QualitySchema,
   suggestions: z.array(BillSuggestionSchema).max(100),
   notes: z.array(z.string()),
+  spendingHistory: z
+    .strictObject({
+      from: DateSchema,
+      to: DateSchema,
+      completeMonths: z.number().int().min(2).max(12),
+      groceriesOere: NonNegativeOereSchema,
+      funOere: NonNegativeOereSchema,
+      excludedOere: NonNegativeOereSchema,
+      reviewCount: z.number().int().nonnegative(),
+    })
+    .nullable()
+    .optional(),
 });
 export type BillSuggestions = z.infer<typeof BillSuggestionsSchema>;

@@ -108,7 +108,13 @@ export function useAutoBudget({
     const result = createAutoAllocationDraft(value, data, dismissed);
     onApply(result.draft);
     setOutcome(result);
-    setNotes(data.notes);
+    const possible = data.suggestions.filter((bill) => bill.confidence === 'POSSIBLE').length;
+    setNotes([
+      ...data.notes,
+      ...(data.spendingHistory !== undefined && possible
+        ? [`${possible} possible bills are available to review under Add bills.`]
+        : []),
+    ]);
     AccessibilityInfo.announceForAccessibility('Your monthly budget is ready to review.');
     close();
   }

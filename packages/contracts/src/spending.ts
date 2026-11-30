@@ -83,6 +83,26 @@ export const SpendingSummarySchema = z.strictObject({
   month: z.string().regex(/^\d{4}-\d{2}$/),
   daysRemaining: z.number().int().min(1).max(31),
   mode: z.literal('SOURCE_SNAPSHOT'),
+  spendingChange: z
+    .strictObject({
+      potId: IdSchema,
+      differenceOere: OereSchema,
+      currentThrough: DateSchema,
+      priorThrough: DateSchema,
+    })
+    .nullable()
+    .optional(),
+  cashOutlook: z
+    .strictObject({
+      through: DateSchema,
+      upcoming: z
+        .strictObject({ date: DateSchema, label: z.string(), amountOere: NonNegativeOereSchema })
+        .nullable(),
+      scheduledBalanceOere: OereSchema.nullable(),
+      firstShortfall: DateSchema.nullable(),
+    })
+    .nullable()
+    .optional(),
   snapshotVersion: z.string().regex(/^[a-f0-9]{64}$/),
   quality: QualitySchema,
   defaultSpendingPotId: IdSchema.nullable(),

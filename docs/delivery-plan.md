@@ -14,6 +14,10 @@ The [car-checklist slice](mobile-car-checklist-story.md) asks about car ownershi
 
 The subsequent [on-demand bill-discovery slice](mobile-bill-suggestions-story.md) adds deterministic recurring/possible bill suggestions on the first Add bills tap in creation. It preserves edits, source uncertainty and saved merchant connections. The [live-budget helper](mobile-live-budget-story.md) then centralizes source reconciliation and classification: matched bills reduce Fixed expenses, other eligible debits reduce Spending, and known pending/unconfirmed commitments no longer blank an otherwise calculable guide. This partially advances US-04/05/06/10; full AI generation and dated payment scheduling remain pending.
 
+The [AI budget assistance slice](ai-budget-assistance.md) adds merchant-based spending guidance,
+a history-based Auto Budget draft and reviewable saved-plan adjustments. The documented
+classifier experiment is evaluated separately from live behaviour.
+
 | Stage                                     | Stories                                                                    | Intended outcome                                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Budget setup and data foundation       | US-01, US-02, US-03, US-04, US-13, US-11, planning portion of US-05, US-10 | Select one account, configure typed virtual pots and salary allocations, offer optional automatic rollover and expose input problems.                           |

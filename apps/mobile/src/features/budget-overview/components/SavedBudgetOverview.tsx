@@ -9,6 +9,8 @@ import type { SpendingState } from '../hooks/useSpendingSummary';
 import { SavedBudgetHeading } from './SavedBudgetHeading';
 import { SnapshotNotice } from './SnapshotNotice';
 
+import { SuggestedPotEdit } from '../containers/SuggestedPotEdit';
+import { formatDkk } from '../../budget-shared';
 import { OverviewTransactions } from '../containers/OverviewTransactions';
 import { SpendingProgress } from './SpendingProgress';
 import { AllocationDashboard } from './AllocationDashboard';
@@ -20,6 +22,7 @@ export function SavedBudgetOverview({
   active = true,
   spending = { status: 'loading' },
   onRetrySpending,
+  onPlanSaved,
   onOpenPot,
   onOpenActivity,
   onOpenUndated,
@@ -28,6 +31,7 @@ export function SavedBudgetOverview({
   active?: boolean;
   headingFocusTarget?: RefObject<ComponentRef<typeof View> | null>;
   spending?: SpendingState;
+  onPlanSaved?: (() => void) | undefined;
   onRetrySpending?: (() => void) | undefined;
   onOpenPot?: ((budgetId: string, potId: string) => void) | undefined;
   onOpenUndated?: ((budgetId: string) => void) | undefined;
@@ -36,6 +40,20 @@ export function SavedBudgetOverview({
   const summary = spending.status === 'ready' ? spending.data : undefined;
   const hasActivity = !!summary && hasActivityCoverage(summary);
   const historical = !!summary && isHistorical(summary);
+  const overPlan =
+    active &&
+    hasActivity &&
+    !historical &&
+    summary?.pots.find(
+      ({ numbers }) =>
+        numbers.recordedSpendingOere > numbers.allocationOere + numbers.carriedInOere,
+    );
+  const overPlanPot = overPlan
+    ? budget.plan.pots.find(({ id }) => id === overPlan.potId)
+    : undefined;
+  const change = active ? summary?.spendingChange : undefined;
+  const changedPot = change ? budget.plan.pots.find((pot) => pot.id === change.potId) : undefined;
+  const outlook = active ? summary?.cashOutlook : undefined;
   const snapshotNotice = active && spending.status === 'ready' && (
     <SnapshotNotice
       summary={spending.data}
@@ -80,6 +98,64 @@ export function SavedBudgetOverview({
             ) : null}
           </>
         )}
+        {overPlan && overPlanPot ? (
+          <View style={styles.content}>
+            <AppText>
+              {overPlanPot.name} spending is{' '}
+              {formatDkk(
+                overPlan.numbers.recordedSpendingOere -
+                  overPlan.numbers.allocationOere -
+                  overPlan.numbers.carriedInOere,
+              )}{' '}
+              over its allowance
+              {' as of '}
+              {summary?.snapshotDate}.
+            </AppText>
+            {onPlanSaved && overPlanPot.rows.length === 1 && budget.totals.unallocatedOere > 0 ? (
+              <SuggestedPotEdit
+                budget={budget}
+                potId={overPlanPot.id}
+                excessOere={
+                  overPlan.numbers.recordedSpendingOere -
+                  overPlan.numbers.allocationOere -
+                  overPlan.numbers.carriedInOere
+                }
+                onSaved={onPlanSaved}
+              />
+            ) : null}
+            {onOpenPot ? (
+              <Button
+                label={`Review ${overPlanPot.name}`}
+                variant="secondary"
+                onPress={() => onOpenPot(budget.id, overPlanPot.id)}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {change && changedPot ? (
+          <AppText>
+            {changedPot.name} spending is {formatDkk(Math.abs(change.differenceOere))}
+            {change.differenceOere > 0 ? ' higher' : ' lower'} through {change.currentThrough}
+            {' compared with the same point in the previous month ('}
+            {change.priorThrough}).
+          </AppText>
+        ) : null}
+        {outlook?.upcoming ? (
+          <AppText>
+            Upcoming payment: {outlook.upcoming.label}, {formatDkk(outlook.upcoming.amountOere)}
+            {' on '}
+            {outlook.upcoming.date}.
+          </AppText>
+        ) : null}
+        {outlook?.scheduledBalanceOere != null ? (
+          <AppText>
+            Projected account balance on {outlook.through}:{' '}
+            {formatDkk(outlook.scheduledBalanceOere)}.{' Based on scheduled payments only.'}
+            {outlook.firstShortfall
+              ? ` The balance could fall below zero on ${outlook.firstShortfall}.`
+              : ''}
+          </AppText>
+        ) : null}
         {historical && snapshotNotice}
         <AllocationDashboard
           budget={budget}

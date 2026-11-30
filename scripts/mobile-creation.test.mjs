@@ -5,7 +5,12 @@ import { createApp } from '../apps/backend/dist/app.js';
 import { MemoryBudgetRepository } from '../apps/backend/dist/features/budgets/memory-repository.js';
 import { JsonBankDataProvider } from '../apps/backend/dist/infrastructure/banking/json-bank-data-provider.js';
 import { loadAccountSelection } from '../apps/mobile/src/features/account-selection/api.ts';
-import { createBudget, listBudgets } from '../apps/mobile/src/features/budget-shared/data.ts';
+import {
+  createBudget,
+  getBudget,
+  listBudgets,
+  updateBudget,
+} from '../apps/mobile/src/features/budget-shared/data.ts';
 import {
   manualPlan,
   loadBudgetSetup,
@@ -57,12 +62,11 @@ test('native feature API creates and reopens a manual budget against an isolated
     const automatic = validateDraft(createAutoAllocationDraft(autoDraft, bills, []).draft);
     assert.equal(automatic.error, undefined);
     assert.equal(automatic.totals.unallocatedOere, 0);
+    assert.equal(bills.spendingHistory.completeMonths, 2);
     assert.ok(
       automatic.plan.pots
         .find((pot) => pot.type === 'FIXED_EXPENSE')
-        .rows.some(
-          (row) => row.originalSuggestion.frequency === null && row.frequency === 'MONTHLY',
-        ),
+        .rows.every((row) => row.originalSuggestion?.frequency),
     );
     assert.equal((await listBudgets()).length, 0);
     const plan = manualPlan();
@@ -152,6 +156,19 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
           status: 'BOOKED',
           originalTransactionText: 'Rent',
         })),
+        ...['07', '08'].flatMap((month) =>
+          [
+            { suffix: 'food', text: 'NETTO', amount: -3900 },
+            { suffix: 'fun', text: 'MATAS', amount: -1000 },
+          ].map(({ suffix, text, amount }) => ({
+            id: `${suffix}-${month}`,
+            bookedOn: `2026-${month}-03`,
+            direction: 'DEBIT',
+            amount: { value: amount, currency: 'DKK' },
+            status: 'BOOKED',
+            originalTransactionText: text,
+          })),
+        ),
         {
           id: 'food',
           bookedOn: '2026-09-03',
@@ -197,7 +214,7 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
       row: { ...item.row, input: item.kind === 'INSPECTION' ? '2400' : '' },
     }));
     const result = createAutoAllocationDraft(applyCarChecklist(prepared, carCosts), bills, []);
-    assert.equal(result.allocation.split, '85/5/10');
+    assert.equal(result.allocation.split, 'HISTORY');
     assert.equal(result.allocation.fixedExpensesOere, 1310000);
     assert.equal((await listBudgets()).length, 0);
     const accepted = validateDraft(result.draft);
@@ -221,6 +238,16 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
     const fun = saved.plan.pots.find((pot) => pot.purpose === 'FUN');
     assert.equal(summary.pots.find((pot) => pot.potId === food.id).numbers.remainingOere, 380000);
     assert.equal(summary.pots.find((pot) => pot.potId === fun.id).numbers.remainingOere, 80000);
+    const current = await getBudget(saved.id);
+    const adjusted = structuredClone(current.plan);
+    adjusted.pots.find((pot) => pot.purpose === 'GROCERIES').rows[0].amountOere += 10000;
+    adjusted.pots.find((pot) => pot.type === 'SAVINGS').rows[0].amountOere -= 10000;
+    const updated = await updateBudget(saved.id, current.revision, adjusted);
+    assert.equal(updated.revision, current.revision + 1);
+    assert.deepEqual((await getBudget(saved.id)).plan, adjusted);
+    await assert.rejects(() => updateBudget(saved.id, current.revision, current.plan), {
+      status: 409,
+    });
     const activity = await getBudgetActivity(saved.id);
     assert.equal(activity.items.find((item) => item.transaction.text === 'Cinema').potId, fun.id);
     assert.equal(

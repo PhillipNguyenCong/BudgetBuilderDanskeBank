@@ -27,6 +27,7 @@ export function BudgetEditor({
   onDirty,
   startBlank = false,
   onSubmit,
+  submitLabel,
   busy = false,
   submitDisabled = false,
   feedback,
@@ -40,6 +41,7 @@ export function BudgetEditor({
   salarySuggestion?: SalarySuggestion | undefined;
   onDirty?: () => void;
   startBlank?: boolean;
+  submitLabel?: string | undefined;
   onSubmit?: (plan: BudgetPlan) => void;
   busy?: boolean;
   submitDisabled?: boolean;
@@ -223,6 +225,7 @@ export function BudgetEditor({
         ) : (
           <BudgetSubmission
             onSubmit={onSubmit}
+            submitLabel={submitLabel}
             result={result}
             busy={busy}
             submitDisabled={submitDisabled || (inReview && !balanced)}

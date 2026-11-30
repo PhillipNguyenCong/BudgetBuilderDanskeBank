@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allocateAutoBudget } from './index.js';
+import { allocateFromSpendingHistory, allocateAutoBudget } from './index.js';
 
 test('US-04: auto budget uses actual bills and the agreed percentage splits', () => {
   for (const [bills, groceries, fun, savings, split] of [
@@ -73,4 +73,18 @@ test('US-10: invalid income, invalid bills and overflow never become guessed all
       ]),
     /AMOUNT_OVERFLOW/,
   );
+});
+
+test('US-04: history funds bills first and reduces Fun before Groceries', () => {
+  const bills = [{ amountOere: 240001, frequency: 'YEARLY' as const }];
+  const history = { groceriesOere: 30000, funOere: 40000 };
+  assert.deepEqual(allocateFromSpendingHistory(80000, bills, history), {
+    split: 'HISTORY',
+    incomeOere: 80000,
+    fixedExpensesOere: 20001,
+    groceriesOere: 30000,
+    funOere: 29999,
+    savingsOere: 0,
+  });
+  assert.deepEqual(allocateFromSpendingHistory(10000, bills, history), { shortfallOere: 10001 });
 });

@@ -1,3 +1,4 @@
+import { spendingHistory } from '../live-budget/history.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Transaction } from '@budget-builder/contracts';
@@ -125,4 +126,51 @@ test('US-04: different payees remain distinct despite generic descriptions or a 
     ),
     0,
   );
+});
+
+test('US-05: dated annual insurance repeats establish a yearly reserve candidate', () => {
+  const result = discoverBills({
+    accountId: 'account',
+    transactions: [
+      tx('year-one', '2025-09-03', 'Indboforsikring', 240000),
+      tx('year-two', '2026-09-03', 'Indboforsikring', 240000),
+    ],
+    payments: [],
+    date: '2026-09-03',
+    coverage: { from: '2025-09-03', to: '2026-09-03', completeMonths: 11 },
+  });
+  assert.equal(result.suggestions[0]?.frequency, 'YEARLY');
+  assert.equal(result.suggestions[0]?.confidence, 'RECURRING');
+  assert.equal(result.suggestions[0]?.amountOere, 240000);
+  assert.equal(
+    discover([tx('single', '2026-09-03', 'Indboforsikring')]).suggestions[0]?.frequency,
+    null,
+  );
+});
+
+test('US-04: history uses only complete months and omits unidentified and duplicate debits', () => {
+  const supermarket = tx('netto', '2026-07-05', 'NETTO 100', 4000);
+  const result = spendingHistory({
+    accountId: 'account',
+    transactions: [
+      supermarket,
+      { ...supermarket, id: 'same-bank-record' },
+      tx('lidl', '2026-08-06', 'LIDL', 8000),
+      tx('matas', '2026-08-06', 'MATAS', 1001),
+      tx('unknown', '2026-07-07', 'Merchant 123', 3000),
+      tx('partial', '2026-09-01', 'LIDL', 12345),
+    ],
+    bills: [],
+    date: '2026-09-03',
+    coverage: { from: '2026-07-01', to: '2026-09-03' },
+  });
+  assert.deepEqual(result, {
+    from: '2026-07-01',
+    to: '2026-08-31',
+    completeMonths: 2,
+    groceriesOere: 6000,
+    funOere: 501,
+    excludedOere: 3000,
+    reviewCount: 1,
+  });
 });

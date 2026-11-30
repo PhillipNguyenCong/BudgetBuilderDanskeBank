@@ -74,7 +74,7 @@ test('US-04/06: Groceries and Fun have independent guides; unmatched and uncerta
     plan,
     accountId: 'demo-account',
     transactions: [
-      transaction('food', 'Groceries', 10000),
+      transaction('food', 'NETTO 165', 10000),
       transaction('cinema', 'Cinema', 20000),
       { ...transaction('uncertain', 'Unknown purchase'), amountOere: null },
     ],
@@ -95,7 +95,7 @@ test('US-04/06: Groceries and Fun have independent guides; unmatched and uncerta
   assert.equal(result.pots.find((pot) => pot.potId === spending.id)!.numbers.remainingOere, 580000);
   assert.equal(
     result.pots.find((pot) => pot.potId === spending.id)!.numbers.reviewAffectingCount,
-    1,
+    2,
   );
 });
 

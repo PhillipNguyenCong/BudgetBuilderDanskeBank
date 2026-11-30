@@ -1,8 +1,10 @@
 import {
   allocateAutoBudget,
+  allocateFromSpendingHistory,
   AutoAllocationError,
   calculateAllocationProgress,
 } from '@budget-builder/budget-core/allocations';
+import { formatDkk } from '../../budget-shared/data';
 import type { BillSuggestions } from '@budget-builder/contracts';
 import { amountText, parseAmount, type Draft } from './draft';
 import { insertSuggestedBills, remainingBillSuggestions } from './suggestedBills';
@@ -28,7 +30,13 @@ export function autoAllocationIncome(draft: Draft): number {
 export function prepareAutoBills(draft: Draft, data: BillSuggestions, dismissed: string[]) {
   const fixed = draft.widgets.find((widget) => widget.type === 'FIXED_EXPENSE');
   if (!fixed) throw new Error('Add a Fixed expenses widget before auto allocation.');
-  const candidates = remainingBillSuggestions(draft, data.suggestions, dismissed);
+  const eligible =
+    data.spendingHistory === undefined
+      ? data.suggestions
+      : data.suggestions.filter(
+          (bill) => bill.confidence === 'RECURRING' && bill.frequency && bill.amountOere !== null,
+        );
+  const candidates = remainingBillSuggestions(draft, eligible, dismissed);
   if (fixed.rows.length + candidates.length > 1000)
     throw new Error('There are too many bills to include automatically. Review your bills first.');
   return insertSuggestedBills(draft, fixed.id, candidates, false);
@@ -53,9 +61,11 @@ export function createAutoAllocationDraft(
         );
       return { amountOere: parsed.amount, frequency: row.frequency };
     });
-  let allocation: ReturnType<typeof allocateAutoBudget>;
+  let proposal;
   try {
-    allocation = allocateAutoBudget(incomeOere, bills);
+    proposal = data.spendingHistory
+      ? allocateFromSpendingHistory(incomeOere, bills, data.spendingHistory)
+      : allocateAutoBudget(incomeOere, bills);
   } catch (error) {
     if (error instanceof AutoAllocationError && error.code === 'BILLS_EXCEED_CAPACITY')
       throw new Error(
@@ -65,6 +75,11 @@ export function createAutoAllocationDraft(
       'The combined bill amounts are too large. Review your bills before trying again.',
     );
   }
+  if (proposal.split === undefined)
+    throw new Error(
+      `Monthly bills exceed income by ${formatDkk(proposal.shortfallOere)}. Review bills or income and try again.`,
+    );
+  const allocation = proposal;
   const groceries = next.widgets.find(
     (widget) => widget.type === 'SPENDING' && widget.purpose === 'GROCERIES',
   );
@@ -84,8 +99,10 @@ export function createAutoAllocationDraft(
     [fun.id, allocation.funOere],
     [savings[0]!.id, allocation.savingsOere],
   ]);
+  const history = data.spendingHistory;
   return {
     allocation,
+    history,
     draft: {
       ...next,
       widgets: next.widgets.map((widget) => {
@@ -98,6 +115,22 @@ export function createAutoAllocationDraft(
                 ...row,
                 input: amountText(amount),
                 confirmedAmount: amount,
+                ...(history
+                  ? {
+                      original: { ...row.original, label: row.label, amountOere: amount },
+                      originalSuggestion: { label: row.label, amountOere: amount },
+                      adjustedByUser: false,
+                      source: {
+                        kind: 'SUGGESTED' as const,
+                        recordIds: [],
+                        period: { from: history.from, to: history.to },
+                        explanation:
+                          widget.type === 'SAVINGS'
+                            ? 'Income remaining after fixed expenses and spending allowances.'
+                            : 'Median booked spending across complete months, adjusted where necessary to fit income after bills.',
+                      },
+                    }
+                  : {}),
               })),
             };
       }),
