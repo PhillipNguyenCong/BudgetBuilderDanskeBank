@@ -39,8 +39,7 @@ it('US-04: requires confirmation before discovery, and Cancel preserves all inpu
   expect(load).not.toHaveBeenCalled();
   expect(screen.queryByText(/50\/30\/20/)).toBeNull();
   await press('How we calculate it');
-  expect(screen.getByText(/50\/30\/20: bills and groceries/)).toBeVisible();
-  expect(screen.getByText(/switch to 85\/5\/10/)).toBeVisible();
+  expect(screen.getByText(/One complete month gives an initial estimate/)).toBeVisible();
   await press('Cancel');
   expect(screen.getByLabelText('Savings row 1 amount in DKK')).toHaveDisplayValue('500');
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
@@ -126,19 +125,13 @@ it.each([
   expect(screen.getByLabelText('Fun budget row 1 amount in DKK')).toHaveDisplayValue('1.000');
 });
 
-it('US-10: excessive or incomplete bills leave the entire draft unchanged', async () => {
+it('US-10: bills above 85% still yield a bills-first draft', async () => {
   const data = billSuggestions();
   data.suggestions[0]!.amountOere = 1800000;
-  const { load } = await mount(jest.fn(async (_signal: AbortSignal) => data));
-  await edit('Savings', '123');
+  await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
   await press('Fill in my budget');
-  expect(await screen.findByText(/Your monthly bills exceed 85%/)).toBeVisible();
-  await press('Cancel');
-  expect(screen.getByLabelText('Savings row 1 amount in DKK')).toHaveDisplayValue('123');
-  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
-  expect(screen.getByRole('button', { name: 'Add bills to Fixed expenses' })).toBeVisible();
-  expect(load).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('1.901');
 });
 
 it('US-10: failed discovery can retry without saving or dropping manual input', async () => {
@@ -147,8 +140,10 @@ it('US-10: failed discovery can retry without saving or dropping manual input', 
   await mount(load);
   await press('Create Auto Budget');
   await press('Fill in my budget');
-  expect(await screen.findByText(/Could not find bills right now/)).toBeVisible();
-  await press('Try again');
+  await press('How we calculated this');
+  expect(screen.getByText(/Account history could not be loaded/)).toBeVisible();
+  await press('Create Auto Budget');
+  await press('Fill in my budget');
   expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
 });
@@ -165,22 +160,16 @@ it('US-04: cancelling discovery still allows the first Add bills tap to discover
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it('US-04/05: auto allocation defaults missing bill frequency to Monthly without another confirmation', async () => {
+it('US-04/05: auto allocation requires a customer choice when frequency is unknown', async () => {
   const data = billSuggestions();
   data.suggestions = [{ ...data.suggestions[0]!, frequency: null }];
   await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
   await press('Fill in my budget');
-  expect(await screen.findByText('Your monthly budget is ready to review')).toBeVisible();
-  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('2.000');
-  await press('Edit bills to Fixed expenses');
-  expect(
-    screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Monthly' }),
-  ).toBeVisible();
-  expect(screen.queryByText('Confirm frequency')).toBeNull();
+  expect(await screen.findByText(/excluded from the estimate/)).toBeVisible();
 });
 
-it('US-10: missing bill amounts leave the draft unchanged and can be completed before retry', async () => {
+it('US-10: missing bill amounts are excluded from the estimate and can be completed', async () => {
   const data = billSuggestions();
   data.suggestions = [
     { ...data.suggestions[0]!, confidence: 'POSSIBLE', amountOere: null, frequency: null },
@@ -188,16 +177,13 @@ it('US-10: missing bill amounts leave the draft unchanged and can be completed b
   const { load } = await mount(jest.fn(async (_signal: AbortSignal) => data));
   await press('Create Auto Budget');
   await press('Fill in my budget');
-  expect(await screen.findByText(/Some bills need an amount or name/)).toBeVisible();
-  await press('Cancel');
-  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('');
+  expect(await screen.findByText(/excluded from the estimate/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   await press('Add bills to Fixed expenses');
-  await press('Add found bills');
   expect(screen.getByText('Possible bill · review before saving')).toBeVisible();
   await edit('Fixed expenses', '8000');
-  expect(
-    screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Monthly' }),
-  ).toBeVisible();
+  await press('Fixed expenses row 1 frequency: Choose frequency');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Fixed expenses row 1: Monthly' }));
   await press('Back');
   await press('Create Auto Budget');
   await press('Fill in my budget');
@@ -258,4 +244,65 @@ it('directs missing income back to the editor before asking about a car', async 
   await edit('Income', '20000');
   await press('Create Auto Budget');
   expect(screen.getByText('Do you have a car?')).toBeVisible();
+});
+
+it('US-04: partial-only evidence is visible alongside the provisional estimate', async () => {
+  const data = billSuggestions();
+  data.spendingHistory = null;
+  data.observedMonths = [
+    {
+      from: '2026-09-01',
+      to: '2026-09-12',
+      complete: false,
+      groceriesOere: 12500,
+      funOere: 0,
+      fixedExpensesOere: 0,
+      review: [
+        { id: 'unknown', label: 'Unknown merchant', amountOere: null, reason: 'Unknown amount.' },
+      ],
+    },
+  ];
+  const { submit } = await mount(jest.fn(async (_signal: AbortSignal) => data));
+  await edit('Groceries', '750');
+  await press('Create Auto Budget');
+  await press('Fill in my budget');
+  await press('How we calculated this');
+  expect(await screen.findByText(/Partial month · observed only/)).toBeVisible();
+  expect(screen.getByText(/Groceries 125 kr/)).toBeVisible();
+  await press('Review transactions (1)');
+  expect(screen.getByText(/Unknown merchant · Amount unknown/)).toBeVisible();
+  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('1901');
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('US-04: one complete month produces an editable estimate with observed evidence', async () => {
+  const data = billSuggestions();
+  data.spendingHistory = {
+    from: '2026-08-01',
+    to: '2026-08-31',
+    completeMonths: 1,
+    groceriesOere: 240000,
+    funOere: 80000,
+    excludedOere: 0,
+    reviewCount: 0,
+  };
+  data.observedMonths = [
+    {
+      from: '2026-08-01',
+      to: '2026-08-31',
+      complete: true,
+      groceriesOere: 240000,
+      funOere: 80000,
+      fixedExpensesOere: 809900,
+      review: [],
+    },
+  ];
+  const { submit } = await mount(jest.fn(async (_signal: AbortSignal) => data));
+  await press('Create Auto Budget');
+  await press('Fill in my budget');
+  await press('How we calculated this');
+  expect(screen.getByText(/Initial estimate from one complete month/)).toBeVisible();
+  expect(screen.getByText(/Fixed expenses paid 8.099 kr/)).toBeVisible();
+  expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('2.400');
+  expect(submit).not.toHaveBeenCalled();
 });

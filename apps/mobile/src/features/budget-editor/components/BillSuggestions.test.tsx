@@ -140,7 +140,7 @@ it('US-04: leaving the account draft aborts detection and ignores its late resul
   await pending.finish();
 });
 
-it('US-04/10: unknown bill frequency defaults Monthly while missing amounts still need input', async () => {
+it('US-04/10: unknown bill frequency needs confirmation while missing amounts still need input', async () => {
   const data = billSuggestions();
   data.suggestions = [
     {
@@ -180,9 +180,10 @@ it('US-04/10: unknown bill frequency defaults Monthly while missing amounts stil
   await fireEvent.press(screen.getByRole('button', { name: 'Source details' }));
   expect(screen.getByText('Original suggestion: Rent, amount unavailable')).toBeVisible();
   await fireEvent.changeText(screen.getByLabelText('Fixed expenses row 1 amount in DKK'), '1000');
-  expect(
-    screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Monthly' }),
-  ).toBeVisible();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Fixed expenses row 1 frequency: Choose frequency' }),
+  );
+  await fireEvent.press(screen.getByRole('radio', { name: 'Fixed expenses row 1: Monthly' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Create budget' }));
   const row = submit.mock.calls[0]![0].pots.find(

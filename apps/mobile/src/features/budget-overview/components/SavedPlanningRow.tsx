@@ -13,6 +13,9 @@ export function SavedPlanningRow({
 }) {
   return (
     <View>
+      {fixed && row.subtype ? (
+        <AppText variant="small">{row.subtype.toLowerCase().replace('_', ' ')}</AppText>
+      ) : null}
       {fixed && row.suggestionConfidence === 'POSSIBLE' ? (
         <AppText variant="small">Possible bill · recurrence unconfirmed</AppText>
       ) : null}

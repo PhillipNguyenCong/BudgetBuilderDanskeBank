@@ -1,5 +1,6 @@
 import { inferCarExpenseKind } from '@budget-builder/budget-core/allocations';
-import type { BillFrequency, CarExpenseKind } from '@budget-builder/contracts';
+import { insertSuggestedBills, remainingBillSuggestions } from './suggestedBills';
+import type { BillSuggestion, BillFrequency, CarExpenseKind } from '@budget-builder/contracts';
 import { draftRow, parseAmount, type Draft, type DraftRow } from './draft';
 
 const categories: {
@@ -33,23 +34,54 @@ export type CarChecklistItem = Pick<(typeof categories)[number], 'kind' | 'label
   row: DraftRow;
 };
 
-export function createCarChecklist(draft: Draft): CarChecklistItem[] {
+export function createCarChecklist(
+  draft: Draft,
+  possible: BillSuggestion[] = [],
+  dismissed: string[] = [],
+): CarChecklistItem[] {
   const rows = draft.widgets
     .filter((widget) => widget.type === 'FIXED_EXPENSE')
     .flatMap((widget) => widget.rows);
   const used = new Set(
     draft.widgets.flatMap((widget) => [widget.id, ...widget.rows.map((row) => row.id)]),
   );
+  const available = remainingBillSuggestions(
+    draft,
+    possible.filter((bill) => bill.confidence === 'POSSIBLE'),
+    dismissed,
+  );
+  const target = draft.widgets.find((widget) => widget.type === 'FIXED_EXPENSE');
+  const stagedRows = target
+    ? insertSuggestedBills(draft, target.id, available, false)
+        .widgets.find((widget) => widget.id === target.id)!
+        .rows.filter((row) => !rows.includes(row))
+    : [];
+  for (const row of stagedRows) used.add(row.id);
   return categories.map((category) => {
     const base = `car-${category.kind.toLowerCase()}`;
     let id = base;
     let suffix = 1;
     while (used.has(id)) id = `${base}-${suffix++}`;
     used.add(id);
+    const existingRows = rows.filter((row) => inferCarExpenseKind(row) === category.kind);
+    const matches = stagedRows.filter((row) => inferCarExpenseKind(row) === category.kind);
+    const candidate = matches[0];
+    if (!existingRows.length && matches.length === 1 && candidate) {
+      return {
+        kind: category.kind,
+        label: category.label,
+        existingRows,
+        row: {
+          ...candidate,
+          carExpense: { kind: category.kind, basis: 'PAYMENT' as const },
+          ...(candidate.frequency || !category.frequency ? {} : { frequency: category.frequency }),
+        },
+      };
+    }
     return {
       kind: category.kind,
       label: category.label,
-      existingRows: rows.filter((row) => inferCarExpenseKind(row) === category.kind),
+      existingRows,
       row: {
         ...draftRow({
           id,

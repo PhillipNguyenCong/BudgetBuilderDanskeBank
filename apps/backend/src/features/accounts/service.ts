@@ -1,9 +1,19 @@
 import type { BankDataProvider } from '../../infrastructure/banking/bank-data-provider.js';
 import type { PageQuery } from '@budget-builder/contracts';
 import { notFound } from '../../shared/errors.js';
-import { discoverBills, spendingHistory, suggestSalary } from '@budget-builder/budget-core';
+import {
+  discoverBills,
+  historyMonths,
+  analyzeSpendingHistory,
+  suggestSalary,
+  type MerchantPredictor,
+} from '@budget-builder/budget-core';
 export class AccountService {
-  constructor(private readonly provider: BankDataProvider) {}
+  constructor(
+    private readonly provider: BankDataProvider,
+    readonly merchantRelease?: { predict: MerchantPredictor; version: string },
+    readonly predictBill?: ReturnType<typeof import('@budget-builder/budget-core').billPredictor>,
+  ) {}
   async list(ownerId: string) {
     const data = await this.provider.listAccounts(ownerId);
     if (!data) throw notFound();
@@ -59,13 +69,22 @@ export class AccountService {
       date,
       coverage: data.quality.coverage,
     };
-    const bills = discoverBills(input);
+    const months = historyMonths(input.coverage, date);
+    const bills = discoverBills({
+      ...input,
+      analysisStart: months.at(-1)?.from,
+      predictBill: this.predictBill,
+    });
     return {
       accountId,
       snapshotDate: date,
       quality: data.quality,
       ...bills,
-      spendingHistory: spendingHistory({ ...input, bills: bills.suggestions }),
+      ...analyzeSpendingHistory({
+        ...input,
+        bills: bills.suggestions,
+        predictMerchant: this.merchantRelease?.predict,
+      }),
     };
   }
   async payments(ownerId: string, accountId: string, q: PageQuery) {

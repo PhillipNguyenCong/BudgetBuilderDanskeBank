@@ -1,4 +1,4 @@
-import { spendingHistory } from '../live-budget/history.js';
+import { analyzeSpendingHistory, spendingHistory } from '../live-budget/history.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Transaction } from '@budget-builder/contracts';
@@ -173,4 +173,86 @@ test('US-04: history uses only complete months and omits unidentified and duplic
     excludedOere: 3000,
     reviewCount: 1,
   });
+});
+
+test('US-05: bill discovery corroborates yearly bills outside the planning window and skips regular groceries', () => {
+  const result = discoverBills({
+    accountId: 'account',
+    transactions: [
+      tx('old-insurance', '2025-08-29', 'Indboforsikring', 240000),
+      tx('new-insurance', '2026-08-31', 'Indboforsikring', 240000),
+      tx('old-only', '2025-08-29', 'Rejseforsikring', 100000),
+      ...['2026-01-02', '2026-04-02', '2026-07-02'].map((date) =>
+        tx(`tax-${date}`, date, 'Ejerafgift', 75000),
+      ),
+      ...['2026-06-08', '2026-07-08', '2026-08-08'].map((date) =>
+        tx(`food-${date}`, date, 'NETTO 720', 10000),
+      ),
+    ],
+    payments: [],
+    date: '2026-09-10',
+    coverage: { from: '2025-08-01', to: '2026-09-10', completeMonths: 13 },
+  });
+  assert.deepEqual(
+    result.suggestions.map((bill) => [bill.label, bill.frequency, bill.confidence]),
+    [
+      ['Ejerafgift', 'QUARTERLY', 'RECURRING'],
+      ['Indboforsikring', 'YEARLY', 'RECURRING'],
+    ],
+  );
+});
+
+test('US-04: newest complete month survives the twelve-month cap and partial dates stay separate', () => {
+  const input = {
+    accountId: 'account',
+    bills: [],
+    date: '2026-01-31',
+    coverage: { from: '2024-01-01', to: '2026-02-28' },
+    transactions: [tx('last', '2026-01-31', 'Netto', 240000)],
+  };
+  const full = analyzeSpendingHistory(input);
+  assert.equal(full.observedMonths.length, 12);
+  assert.equal(full.observedMonths[0]?.to, '2026-01-31');
+  assert.equal(full.observedMonths.at(-1)?.from, '2025-02-01');
+  const short = analyzeSpendingHistory({
+    ...input,
+    coverage: { from: '2026-01-20', to: '2026-01-31' },
+  });
+  assert.equal(short.spendingHistory, null);
+  assert.equal(short.observedMonths[0]?.groceriesOere, 240000);
+  assert.equal(short.observedMonths[0]?.from, '2026-01-20');
+  const single = analyzeSpendingHistory({
+    ...input,
+    coverage: { from: '2026-01-01', to: '2026-01-31' },
+  });
+  assert.equal(single.spendingHistory?.groceriesOere, 240000);
+});
+test('US-04: median excludes partial periods, uncertain purchases and isolated bill candidates', () => {
+  const transactions = [
+    tx('oct', '2025-10-05', 'Netto', 240000),
+    tx('nov', '2025-11-05', 'Netto', 260000),
+    tx('dec', '2025-12-05', 'Netto', 450000),
+    tx('partial', '2026-01-05', 'Netto', 1000000),
+    tx('syn', '2025-10-10', 'Bilsyn', 60000),
+    { ...tx('unknown', '2025-10-12', 'Unknown'), amountOere: null },
+  ];
+  const input = {
+    accountId: 'account',
+    date: '2026-01-12',
+    coverage: { from: '2025-10-01', to: '2026-01-12', completeMonths: 3 },
+    transactions,
+    payments: [],
+  };
+  const bills = discoverBills(input).suggestions;
+  assert.equal(bills.find((b) => b.label === 'Bilsyn')?.frequency, null);
+  const history = analyzeSpendingHistory({ ...input, bills });
+  assert.equal(history.spendingHistory?.groceriesOere, 260000);
+  assert.equal(history.observedMonths[0]?.complete, false);
+  assert.deepEqual(
+    history.observedMonths.at(-1)?.review.map((r) => [r.id, r.amountOere]),
+    [
+      ['syn', 60000],
+      ['unknown', null],
+    ],
+  );
 });

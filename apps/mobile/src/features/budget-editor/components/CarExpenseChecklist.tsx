@@ -129,14 +129,22 @@ function CarCostRow({
           })}
         </>
       ) : (
-        <CostFields
-          row={item.row}
-          label={item.label}
-          prefix={item.label}
-          requireFrequency={item.kind === 'VEHICLE_TAX'}
-          optionalAmount
-          onChange={(row) => onChange({ ...item, row })}
-        />
+        <>
+          {item.row.suggestionConfidence === 'POSSIBLE' ? (
+            <AppText variant="small">
+              Possible bill: {item.row.label}. Check the payment amount and frequency, or clear the
+              amount to leave it out.
+            </AppText>
+          ) : null}
+          <CostFields
+            row={item.row}
+            label={item.label}
+            prefix={item.label}
+            requireFrequency={item.kind === 'VEHICLE_TAX'}
+            optionalAmount
+            onChange={(row) => onChange({ ...item, row })}
+          />
+        </>
       )}
     </View>
   );

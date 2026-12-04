@@ -151,6 +151,9 @@ export function SpendingProgress({
         <AppText variant="small" style={styles.secondary}>
           {total} planned this month
         </AppText>
+        <AppText variant="small" style={styles.secondary}>
+          Awaiting account data for this month
+        </AppText>
       </View>
     );
   }
@@ -190,6 +193,11 @@ export function SpendingProgress({
             ? `${formatDkk(overall.overspentOere)} over your allowance`
             : `${formatDkk(overall.remainingOere)} left this month`}
         </AppText>
+      ) : null}
+      {pace === 'on-pace' &&
+      fraction === 1 &&
+      overall.remainingOere === overall.allocationOere + overall.carriedInOere ? (
+        <AppText variant="small">0 kr. used</AppText>
       ) : null}
       {fraction === null ? (
         <AppText variant="small" style={styles.center}>

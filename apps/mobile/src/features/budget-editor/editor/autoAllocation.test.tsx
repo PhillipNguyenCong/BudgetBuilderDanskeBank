@@ -37,7 +37,7 @@ it('US-04: preserves manual bill edits, excludes dismissed suggestions and appli
 it('US-10: missing bill amounts stay incomplete', () => {
   const data = billSuggestions();
   data.suggestions[0]!.amountOere = null;
-  expect(() => createAutoAllocationDraft(draft(), data, [])).toThrow(/bills/i);
+  expect(createAutoAllocationDraft(draft(), data, []).incompleteBills).toBe(1);
 });
 
 it.each([
@@ -47,10 +47,14 @@ it.each([
   ['HALF_YEARLY', 1800000],
   ['YEARLY', 3600000],
 ] as const)(
-  'US-04/05: frequency %s uses Monthly by default and preserves explicit non-monthly cadence',
+  'US-04/05: frequency %s requires a confirmed frequency and preserves explicit cadence',
   (frequency, amountOere) => {
     const data = billSuggestions();
     data.suggestions = [{ ...data.suggestions[0]!, frequency, amountOere }];
+    if (!frequency) {
+      expect(createAutoAllocationDraft(draft(), data, []).incompleteBills).toBe(1);
+      return;
+    }
     const result = createAutoAllocationDraft(draft(), data, []);
     expect(result.allocation.fixedExpensesOere).toBe(300000);
     expect(result.allocation.groceriesOere).toBe(700000);

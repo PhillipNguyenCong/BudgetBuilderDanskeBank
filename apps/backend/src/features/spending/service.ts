@@ -1,3 +1,4 @@
+import { discoverBills } from '@budget-builder/budget-core';
 import { scheduledCashOutlook } from '@budget-builder/budget-core';
 import {
   SpendingSummarySchema,
@@ -76,11 +77,23 @@ export class SpendingService {
       sourceCutoff.startsWith(selectedMonth) && sourceCutoff < periodDate
         ? sourceCutoff
         : periodDate;
+    const suggestionsAt = (date: string) =>
+      discoverBills({
+        accountId: budget.accountId,
+        transactions: data.transactions,
+        payments: data.payments,
+        coverage: data.quality.coverage,
+        date,
+        predictBill: this.accounts.predictBill,
+      }).suggestions;
+    const billSuggestions = suggestionsAt(date);
     const calculated = calculateLiveBudgetSnapshot({
       plan: budget.plan,
       accountId: budget.accountId,
       transactions: data.transactions,
       corrections,
+      billSuggestions,
+      predictMerchant: this.accounts.merchantRelease?.predict,
       date,
       coverage: data.quality.coverage,
     });
@@ -89,10 +102,12 @@ export class SpendingService {
         JSON.stringify([
           budget.id,
           budget.revision,
+          this.accounts.merchantRelease?.version ?? null,
           date,
           sourceCutoff,
           data.quality,
           data.transactions,
+          billSuggestions,
           corrections
             .map((c) => [c.transactionId, c.revision])
             .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
@@ -109,6 +124,7 @@ export class SpendingService {
       startMonth,
       currentMonth,
       calculated,
+      suggestionsAt,
       corrections,
       snapshotVersion,
     };
@@ -124,6 +140,7 @@ export class SpendingService {
       startMonth,
       currentMonth,
       calculated: c,
+      suggestionsAt,
       corrections,
       snapshotVersion,
     } = await this.view(ownerId, id, month);
@@ -149,6 +166,8 @@ export class SpendingService {
         accountId: budget.accountId,
         transactions: data.transactions,
         corrections,
+        predictMerchant: this.accounts.merchantRelease?.predict,
+        billSuggestions: suggestionsAt(priorThrough),
         date: priorThrough,
         coverage: data.quality.coverage,
       });

@@ -12,14 +12,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
+import { monthlyBillAllocation, isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { AppText } from '../../../foundation/components/AppText';
 import { Disclosure } from '../../../foundation/components/Disclosure';
-import { formatDkk } from '../../budget-shared';
+import { billFrequencyLabels, formatDkk } from '../../budget-shared';
 import { hasIncompleteCarCost } from '../editor/carChecklist';
 import { Button } from '../../../foundation/components/Button';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { useAutoBudget, type AutoBudgetOptions } from '../hooks/useAutoBudget';
+import { parseAmount } from '../editor/draft';
+import { MonthlySpendingEvidence } from './MonthlySpendingEvidence';
 import { CarExpenseChecklist } from './CarExpenseChecklist';
 
 export function AutoBudgetAction(props: AutoBudgetOptions) {
@@ -27,6 +29,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
     status,
     error,
     incomeIssue,
+    evidence,
     outcome,
     notes,
     open,
@@ -119,6 +122,24 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
               <AppText variant="label">{formatDkk(value)}</AppText>
             </View>
           ))}
+          {outcome.usedFallback ? (
+            <AppText accessibilityRole="alert">
+              Provisional estimate. There is not enough reliable monthly history, so we used your
+              income and available bills. Review the amounts before saving.
+            </AppText>
+          ) : null}
+          {outcome.incompleteBills > 0 ? (
+            <AppText accessibilityRole="alert">
+              Complete the name, amount and payment frequency for {outcome.incompleteBills} bill(s)
+              before continuing. These bills are excluded from the estimate.
+            </AppText>
+          ) : null}
+          {outcome.shortfallOere > 0 ? (
+            <AppText accessibilityRole="alert">
+              Bills exceed your monthly income by {formatDkk(outcome.shortfallOere)}. Update income
+              or bills before continuing.
+            </AppText>
+          ) : null}
           {outcome.allocation.groceriesOere === 0 ? (
             <AppText accessibilityRole="alert">
               Groceries is zero. Adjust the amounts to make room for food before saving if needed.
@@ -146,20 +167,42 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           <Disclosure label="How we calculated this">
             {outcome.history ? (
               <AppText>
-                Used median monthly spending from {outcome.history.from} to {outcome.history.to}.
-                Bills were reserved first and the remaining amount is suggested for Savings.{' '}
-                {outcome.history.reviewCount} records need review, including{' '}
-                {formatDkk(outcome.history.excludedOere)} in known debits excluded from the
-                calculation.
+                {outcome.history.completeMonths === 1
+                  ? 'Initial estimate from one complete month'
+                  : 'Used median monthly spending'}{' '}
+                from {outcome.history.from} to {outcome.history.to}. Bills were reserved first and
+                the remaining amount is suggested for Savings. {outcome.history.reviewCount} records
+                need review, including {formatDkk(outcome.history.excludedOere)} in known debits
+                excluded from the calculation.
               </AppText>
             ) : (
               <AppText>
-                {outcome.allocation.split === '85/5/10'
-                  ? 'Your bills exceed half your income. With 85/5/10, bills and groceries share 85%, Fun gets 5% and Savings gets 10%.'
-                  : 'With 50/30/20, bills and groceries share 50% of income, Fun gets 30% and Savings gets 20%.'}{' '}
+                {outcome.allocation.split === 'BILLS_FIRST'
+                  ? 'Bills take priority. Any income left after bills goes to Groceries.'
+                  : outcome.allocation.split === '85/5/10'
+                    ? 'Your bills exceed half your income. With 85/5/10, bills and groceries share 85%, Fun gets 5% and Savings gets 10%.'
+                    : 'With 50/30/20, bills and groceries share 50% of income, Fun gets 30% and Savings gets 20%.'}{' '}
                 Groceries gets the amount left after bills.
               </AppText>
             )}
+            <MonthlySpendingEvidence
+              months={outcome.observedMonths}
+              undated={outcome.undatedReview}
+            />
+            {outcome.draft.widgets
+              .filter((widget) => widget.type === 'FIXED_EXPENSE')
+              .flatMap((widget) => widget.rows)
+              .map((row) => {
+                const amount = parseAmount(row).amount;
+                return amount === undefined ? null : (
+                  <AppText key={row.id} variant="small">
+                    {row.label} · {formatDkk(amount)} ·{' '}
+                    {billFrequencyLabels[row.frequency ?? 'MONTHLY']} ·{' '}
+                    {formatDkk(monthlyBillAllocation(amount, row.frequency))}/month.{' '}
+                    {row.source?.explanation ?? 'Entered in the budget draft.'}
+                  </AppText>
+                );
+              })}
             {notes.map((note, index) => (
               <AppText key={index} variant="small">
                 {note}
@@ -260,13 +303,11 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                             </AppText>
                             <Disclosure label="How we calculate it">
                               <AppText>
-                                Fallback for limited history, 50/30/20: bills and groceries share
-                                50% of income, Fun gets 30% and Savings gets 20%.
-                              </AppText>
-                              <AppText>
-                                When bills exceed half your income, we switch to 85/5/10. Bills and
-                                groceries share 85%, Fun gets 5% and Savings gets 10%. Above 85% in
-                                bills, you can allocate manually.
+                                One complete month gives an initial estimate. With more history we
+                                use the median for Groceries and Fun across up to twelve complete
+                                months. Partial months show observed spending. When monthly history
+                                is insufficient, we estimate from income and available bills. Review
+                                possible annual bills under Add bills.
                               </AppText>
                             </Disclosure>
                           </>
@@ -282,6 +323,12 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                           <AppText accessibilityRole="alert" accessibilityLiveRegion="assertive">
                             {error} Auto allocation has not changed your draft.
                           </AppText>
+                        ) : null}
+                        {status === 'error' && evidence ? (
+                          <MonthlySpendingEvidence
+                            months={evidence.observedMonths}
+                            undated={evidence.undatedReview}
+                          />
                         ) : null}
                         {status !== 'loading' ? (
                           <Button

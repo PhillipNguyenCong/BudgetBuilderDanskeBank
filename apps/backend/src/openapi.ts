@@ -18,6 +18,8 @@ import {
   CorrectTransactionSchema,
   TransactionCorrectionSchema,
   BillSuggestionsSchema,
+  DemoTimelineSchema,
+  DemoTimelineActionSchema,
   SalarySuggestionSchema,
 } from '@budget-builder/contracts';
 import { calculatePlan } from '@budget-builder/budget-core';
@@ -36,6 +38,8 @@ const schemas = {
   ClassifiedTransaction: ClassifiedTransactionSchema,
   CorrectTransaction: CorrectTransactionSchema,
   TransactionCorrection: TransactionCorrectionSchema,
+  DemoTimeline: DemoTimelineSchema,
+  DemoTimelineAction: DemoTimelineActionSchema,
   BillSuggestions: BillSuggestionsSchema,
   SalarySuggestion: SalarySuggestionSchema,
 };
@@ -164,6 +168,20 @@ export const openapi = {
             'TransactionCorrection',
             'Correction saved independently of the budget plan',
           ),
+          ...errors,
+        },
+      },
+    },
+    '/api/v1/demo/timeline': {
+      get: read('DemoTimeline', 'getDemoTimeline'),
+      post: {
+        operationId: 'changeDemoTimeline',
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: ref('DemoTimelineAction') } },
+        },
+        responses: {
+          '200': response('DemoTimeline', 'Updated local synthetic timeline'),
           ...errors,
         },
       },

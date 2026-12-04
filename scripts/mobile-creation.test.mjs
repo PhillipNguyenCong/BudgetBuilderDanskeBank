@@ -1,3 +1,6 @@
+import { insertSuggestedBills } from '../apps/mobile/src/features/budget-editor/editor/suggestedBills.ts';
+import { billPredictor } from '@budget-builder/budget-core';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
@@ -31,9 +34,20 @@ import {
   correctBudgetTransaction,
 } from '../apps/mobile/src/features/budget-overview/api.ts';
 
+import { demoData } from '../apps/backend/dist/infrastructure/banking/demo-data.js';
+
 test('native feature API creates and reopens a manual budget against an isolated synthetic HTTP backend', async () => {
+  const source = structuredClone(demoData);
+  source.transactions.items.push({
+    id: 'synthetic-unclassified-debit',
+    bookedOn: '2026-07-12',
+    direction: 'DEBIT',
+    status: 'BOOKED',
+    amount: { value: -90000, currency: 'DKK' },
+    originalTransactionText: 'Unclear debit',
+  });
   const app = createApp({
-    bank: new JsonBankDataProvider(),
+    bank: new JsonBankDataProvider({ load: async () => source }),
     budgets: new MemoryBudgetRepository(),
     identity: () => ({ userId: 'demo-user' }),
     clock: () => new Date('2026-09-03T12:00:00Z'),
@@ -59,15 +73,19 @@ test('native feature API creates and reopens a manual budget against an isolated
     const autoDraft = createDraft(manualPlan());
     autoDraft.name = 'Monthly default draft';
     autoDraft.widgets[0].rows[0].input = '24000';
-    const automatic = validateDraft(createAutoAllocationDraft(autoDraft, bills, []).draft);
-    assert.equal(automatic.error, undefined);
-    assert.equal(automatic.totals.unallocatedOere, 0);
-    assert.equal(bills.spendingHistory.completeMonths, 2);
-    assert.ok(
-      automatic.plan.pots
-        .find((pot) => pot.type === 'FIXED_EXPENSE')
-        .rows.every((row) => row.originalSuggestion?.frequency),
+    const beforeAuto = structuredClone(autoDraft);
+    assert.deepEqual(
+      bills.observedMonths.map((month) => [month.from, month.to, month.complete]),
+      [
+        ['2026-09-01', '2026-09-03', false],
+        ['2026-08-01', '2026-08-31', true],
+        ['2026-07-01', '2026-07-31', true],
+      ],
     );
+    assert.equal(bills.spendingHistory.completeMonths, 2);
+    assert.equal(bills.spendingHistory.requiresReview, true);
+    assert.equal(createAutoAllocationDraft(autoDraft, bills, []).usedFallback, true);
+    assert.deepEqual(autoDraft, beforeAuto);
     assert.equal((await listBudgets()).length, 0);
     const plan = manualPlan();
     plan.name = 'Synthetic manual plan';
@@ -148,6 +166,17 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
           status: 'BOOKED',
           originalTransactionText: 'Salary',
         },
+        ...[
+          { id: 'older-inspection', text: 'Bilsyn', value: -600 },
+          { id: 'older-insurance', text: 'Indboforsikring', value: -1200 },
+        ].map(({ id, text, value }) => ({
+          id,
+          bookedOn: '2026-07-12',
+          direction: 'DEBIT',
+          amount: { value, currency: 'DKK' },
+          status: 'BOOKED',
+          originalTransactionText: text,
+        })),
         ...['07', '08', '09'].map((month) => ({
           id: `rent-${month}`,
           bookedOn: `2026-${month}-01`,
@@ -190,6 +219,11 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
     payments: { isSuccess: true, items: [] },
   };
   const app = createApp({
+    predictBill: billPredictor(
+      JSON.parse(
+        readFileSync(new URL('../apps/backend/demo-bill-model.json', import.meta.url), 'utf8'),
+      ),
+    ),
     bank: new JsonBankDataProvider({ load: async () => source }),
     budgets: new MemoryBudgetRepository(),
     identity: () => ({ userId: 'demo-user' }),
@@ -204,28 +238,45 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
     const salary = await loadSalarySuggestion(account.id);
     assert.equal(salary.suggestion.amountOere, 2000000);
     const bills = await loadAccountBillSuggestions(account.id);
-    assert.equal(bills.suggestions.length, 1);
+    assert.equal(bills.suggestions.length, 3);
+    const insurance = bills.suggestions.find((bill) => bill.label === 'Indboforsikring');
+    assert.equal(insurance.frequency, null);
+    assert.equal(insurance.confidence, 'POSSIBLE');
     const draft = createDraft(manualPlan());
     draft.name = 'Synthetic auto budget';
     draft.widgets[0].rows[0].input = String(salary.suggestion.amountOere / 100);
-    const prepared = prepareAutoBills(draft, bills, []);
-    const carCosts = createCarChecklist(prepared).map((item) => ({
-      ...item,
-      row: { ...item.row, input: item.kind === 'INSPECTION' ? '2400' : '' },
-    }));
+    const withInsurance = insertSuggestedBills(draft, draft.widgets[1].id, [insurance], false);
+    withInsurance.widgets[1].rows[0].frequency = 'YEARLY';
+    const prepared = prepareAutoBills(withInsurance, bills, []);
+    const carCosts = createCarChecklist(prepared, bills.suggestions);
+    const inspectionCost = carCosts.find((item) => item.kind === 'INSPECTION');
+    assert.equal(inspectionCost.row.input, '600');
+    assert.equal(inspectionCost.row.originalSuggestion.frequency, null);
+    const dismissed = createCarChecklist(
+      prepared,
+      bills.suggestions,
+      inspectionCost.row.match.merchantKeys,
+    );
+    assert.equal(dismissed.find((item) => item.kind === 'INSPECTION').row.input, '');
     const result = createAutoAllocationDraft(applyCarChecklist(prepared, carCosts), bills, []);
     assert.equal(result.allocation.split, 'HISTORY');
-    assert.equal(result.allocation.fixedExpensesOere, 1310000);
+    assert.equal(result.allocation.fixedExpensesOere, 1312500);
     assert.equal((await listBudgets()).length, 0);
     const accepted = validateDraft(result.draft);
     assert.equal(accepted.error, undefined);
     assert.equal(accepted.totals.unallocatedOere, 0);
     const saved = await createBudget(account.id, accepted.plan);
     assert.deepEqual(saved.plan, accepted.plan);
+    const reopened = await getBudget(saved.id);
+    assert.ok(
+      reopened.plan.pots
+        .find((p) => p.type === 'FIXED_EXPENSE')
+        .rows.some((r) => r.subtype === 'RENT'),
+    );
     const inspection = saved.plan.pots
       .find((pot) => pot.type === 'FIXED_EXPENSE')
       .rows.find((row) => row.carExpense?.kind === 'INSPECTION');
-    assert.equal(inspection.amountOere, 240000);
+    assert.equal(inspection.amountOere, 60000);
     assert.equal(inspection.frequency, 'EVERY_TWO_YEARS');
     assert.equal(inspection.carExpense.basis, 'PAYMENT');
     assert.deepEqual((await listBudgets())[0], saved);
@@ -257,6 +308,56 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
   } finally {
     if (previousUrl === undefined) delete process.env.EXPO_PUBLIC_API_URL;
     else process.env.EXPO_PUBLIC_API_URL = previousUrl;
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});
+
+test('synthetic December demo updates saved budget spending and resets its date', async () => {
+  const { createLocalRuntime } = await import('../apps/backend/dist/runtime.js');
+  const app = createLocalRuntime({ BILL_MODEL_FILE: 'off' });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  async function json(path, body) {
+    const response = await fetch(
+      base + path,
+      body && {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+    assert.ok(
+      response.ok,
+      `${path}: ${response.status} ${!response.ok ? await response.text() : ''}`,
+    );
+    return response.json();
+  }
+  try {
+    const plan = manualPlan();
+    plan.name = 'December demo';
+    plan.income.rows[0].amountOere = 2000000;
+    plan.pots.find((pot) => pot.purpose === 'GROCERIES').rows[0].amountOere = 500000;
+    const saved = await json('/budgets', { accountId: 'demo-account', plan });
+    const summary = () => json(`/budgets/${saved.id}/spending`);
+    const change = (action) => json('/demo/timeline', { action });
+    const first = await summary();
+    assert.equal(first.snapshotDate, '2026-12-01');
+    assert.equal(first.overall.remainingOere, first.overall.allocationOere);
+    assert.deepEqual(first.overall.limitations, []);
+    await change('next');
+    const second = await summary();
+    assert.equal(second.snapshotDate, '2026-12-02');
+    assert.equal(second.overall.remainingOere, first.overall.remainingOere - 32000);
+    await change('toggle-delay');
+    const delayed = await summary();
+    assert.equal(delayed.quality.coverage.to, '2026-11-30');
+    assert.match(delayed.overall.limitations.join(), /No source data/);
+    await change('reset');
+    assert.deepEqual((await summary()).overall, first.overall);
+  } finally {
     await new Promise((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );

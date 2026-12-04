@@ -89,6 +89,12 @@ export function validateDraft(draft: Draft): {
   totals?: BudgetTotals;
   error?: string;
 } {
+  if (
+    draft.widgets.some((w) =>
+      w.rows.some((row) => row.originalSuggestion?.frequency === null && !row.frequency),
+    )
+  )
+    return { error: 'Choose a payment frequency for each suggested bill.' };
   if (!draft.widgets[0]?.rows.length)
     return {
       error: 'Add an income row and enter your monthly income, including zero if applicable.',
@@ -107,6 +113,7 @@ export function validateDraft(draft: Draft): {
       label: row.label,
       amountOere: parseAmount(row).amount,
       ...(type === 'FIXED_EXPENSE' && row.frequency ? { frequency: row.frequency } : {}),
+      ...(type === 'FIXED_EXPENSE' && row.subtype ? { subtype: row.subtype } : {}),
       ...(type === 'FIXED_EXPENSE' && row.match ? { match: row.match } : {}),
       ...(type === 'FIXED_EXPENSE' && row.carExpense ? { carExpense: row.carExpense } : {}),
       ...(type === 'FIXED_EXPENSE' && row.suggestionConfidence
@@ -156,6 +163,8 @@ export function validateDraft(draft: Draft): {
 }
 
 export function widgetTotal(widget: DraftWidget): string {
+  if (widget.rows.some((row) => row.originalSuggestion?.frequency === null && !row.frequency))
+    return 'Choose frequency';
   if (widget.rows.some((row) => parseAmount(row).amount === undefined)) return 'Amount incomplete';
   const plan: BudgetPlan = {
     name: 'Total',

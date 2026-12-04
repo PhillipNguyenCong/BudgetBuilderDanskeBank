@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import type { BillSuggestions } from '@budget-builder/contracts';
 import {
+  type AutoBudgetEvidence,
   autoAllocationIncome,
   createAutoAllocationDraft,
   prepareAutoBills,
@@ -35,10 +36,13 @@ export function useAutoBudget({
   );
   const [carChoice, setCarChoice] = useState<'yes' | 'no' | null>(null);
   const [checklist, setChecklist] = useState<CarChecklistItem[]>([]);
-  const carReview = useRef<{ snapshot: Draft; draft: Draft; data: BillSuggestions } | null>(null);
+  const carReview = useRef<{ snapshot: Draft; draft: Draft; data: AutoBudgetEvidence } | null>(
+    null,
+  );
   const [incomeIssue, setIncomeIssue] = useState<{ draft: Draft; message: string }>();
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<ReturnType<typeof createAutoAllocationDraft>>();
+  const [evidence, setEvidence] = useState<AutoBudgetEvidence>();
   const [notes, setNotes] = useState<string[]>([]);
   const controller = useRef<AbortController | null>(null);
   const latest = useRef({ draft, disabled });
@@ -67,6 +71,7 @@ export function useAutoBudget({
     setIncomeIssue(undefined);
     setCarChoice(null);
     setChecklist([]);
+    setEvidence(undefined);
     setStatus('confirm');
     onActiveChange(true);
   }
@@ -79,16 +84,23 @@ export function useAutoBudget({
     setError('');
     try {
       autoAllocationIncome(snapshot);
-      const data = await load(current.signal);
+      const data: AutoBudgetEvidence = await load(current.signal).catch(() => ({
+        suggestions: [],
+        spendingHistory: null,
+        notes: [
+          'Account history could not be loaded. This estimate uses the bills already in your draft. Check for missing bills before saving.',
+        ],
+      }));
       if (current.signal.aborted) return;
       if (latest.current.draft !== snapshot || latest.current.disabled)
         throw new Error(
           'Your inputs changed while finding bills. Confirm auto allocation again to use the latest amounts.',
         );
+      setEvidence(data);
       if (carChoice === 'yes') {
         const prepared = prepareAutoBills(snapshot, data, dismissed);
         carReview.current = { snapshot, draft: prepared, data };
-        setChecklist(createCarChecklist(prepared));
+        setChecklist(createCarChecklist(prepared, data.suggestions, dismissed));
         setStatus('car-review');
       } else apply(snapshot, data, snapshot);
     } catch (reason) {
@@ -100,7 +112,7 @@ export function useAutoBudget({
       if (controller.current === current) controller.current = null;
     }
   }
-  function apply(value: Draft, data: BillSuggestions, snapshot: Draft) {
+  function apply(value: Draft, data: AutoBudgetEvidence, snapshot: Draft) {
     if (latest.current.draft !== snapshot || latest.current.disabled)
       throw new Error(
         'Your inputs changed. Cancel and start auto allocation again to use the latest amounts.',
@@ -131,6 +143,7 @@ export function useAutoBudget({
   return {
     status,
     error,
+    evidence,
     incomeIssue: incomeIssue?.draft === draft ? incomeIssue.message : undefined,
     outcome,
     notes,

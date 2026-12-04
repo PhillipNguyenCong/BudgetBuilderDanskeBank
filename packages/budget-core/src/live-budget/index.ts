@@ -1,4 +1,6 @@
-import { spendingMerchant } from './merchant.js';
+import { categorizePurchase } from './categorize.js';
+import type { BillSuggestion } from '@budget-builder/contracts';
+import { predictedSpendingMerchant, spendingMerchant, type MerchantPredictor } from './merchant.js';
 import {
   DateSchema,
   type BudgetPlan,
@@ -88,6 +90,8 @@ const matches = (label: string, description: string) => {
 };
 
 type SnapshotInput = {
+  billSuggestions?: BillSuggestion[];
+  predictMerchant?: MerchantPredictor | undefined;
   plan: BudgetPlan;
   accountId: string;
   transactions: readonly Transaction[];
@@ -184,7 +188,7 @@ function classify(input: SnapshotInput): ActivityDraft[] {
         kind = 'EXPENSE';
         potId = best[0]!.potId;
         billRowId = best[0]!.rowId;
-        reason = 'Automatically matched the saved bill merchant connection.';
+        reason = categorizePurchase(tx, [], undefined, billRowId).reason;
       } else if (best.length > 1) {
         ambiguous = true;
         const targets = new Set(best.map((match) => match.potId));
@@ -205,24 +209,44 @@ function classify(input: SnapshotInput): ActivityDraft[] {
           ambiguous = true;
           reason = 'Several pots match this transaction. Its spending attribution is uncertain.';
         } else {
-          const merchant = spendingMerchant(tx);
+          const classified = categorizePurchase(
+            tx,
+            input.billSuggestions ?? [],
+            record.selected && !record.conflictingSourceVersions && tx.date && tx.date <= input.date
+              ? input.predictMerchant
+              : undefined,
+          );
+          const possibleBill =
+            found[0]?.type !== 'FIXED_EXPENSE' &&
+            'subtype' in classified &&
+            classified.category === 'NEEDS_REVIEW';
+          const merchant =
+            classified.category === 'GROCERIES' || classified.category === 'FUN'
+              ? classified.category
+              : null;
           const merchantPot = merchant && spending.find((pot) => pot.purpose === merchant);
-          potId = found[0]?.id ?? (merchantPot ? merchantPot.id : defaultPot);
+          potId = possibleBill
+            ? null
+            : (found[0]?.id ?? (merchantPot ? merchantPot.id : defaultPot));
           ambiguous =
             !found.length &&
             !merchant &&
             spending.some((pot) => pot.purpose === 'GROCERIES') &&
             spending.some((pot) => pot.purpose === 'FUN');
           kind = potId ? 'EXPENSE' : 'UNKNOWN';
-          reason = found.length
-            ? 'Automatically matched a saved pot or bill label.'
-            : merchantPot
-              ? 'Automatically matched a recognised retailer.'
-              : defaultPot
-                ? spending.some((pot) => pot.purpose === 'FUN')
-                  ? 'Automatically assigned to Fun (default spending pot).'
-                  : 'Automatically assigned to the first spending pot (default).'
-                : 'There is no spending pot for unmatched transactions.';
+          reason = possibleBill
+            ? classified.reason
+            : found.length
+              ? 'Automatically matched a saved pot or bill label.'
+              : merchantPot
+                ? classified.reason
+                : 'subtype' in classified
+                  ? classified.reason
+                  : defaultPot
+                    ? spending.some((pot) => pot.purpose === 'FUN')
+                      ? 'Automatically assigned to Fun (default spending pot).'
+                      : 'Automatically assigned to the first spending pot (default).'
+                    : 'There is no spending pot for unmatched transactions.';
         }
       }
     }

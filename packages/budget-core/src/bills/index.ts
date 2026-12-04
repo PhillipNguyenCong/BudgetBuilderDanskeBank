@@ -1,3 +1,5 @@
+import { inferCarExpenseKind } from '../allocations/car-expenses.js';
+import type { billPredictor } from './model.js';
 import { reconcileTransactions } from '../live-budget/reconcile.js';
 import { spendingMerchant } from '../live-budget/merchant.js';
 import { createHash } from 'node:crypto';
@@ -17,7 +19,7 @@ const frequencies: Record<number, BillFrequency> = {
   6: 'HALF_YEARLY',
   12: 'YEARLY',
 };
-function frequency(records: Transaction[]): BillFrequency | null {
+function frequency(records: { date: string | null }[]): BillFrequency | null {
   if (records.length < 2) return null;
   let interval: number | undefined;
   for (let index = 1; index < records.length; index++) {
@@ -39,6 +41,8 @@ function frequency(records: Transaction[]): BillFrequency | null {
   return frequencies[interval!] ?? null;
 }
 export function discoverBills(input: {
+  analysisStart?: string | undefined;
+  predictBill?: ReturnType<typeof billPredictor> | undefined;
   accountId: string;
   transactions: readonly Transaction[];
   payments: readonly PlannedPayment[];
@@ -49,6 +53,7 @@ export function discoverBills(input: {
     string,
     {
       transactions: Transaction[];
+      priorTransactions: Transaction[];
       pending: Transaction[];
       payments: PlannedPayment[];
       keys: Set<string>;
@@ -62,17 +67,30 @@ export function discoverBills(input: {
     if (!primary) return null;
     let value = groups.get(primary);
     if (!value) {
-      value = { transactions: [], pending: [], payments: [], keys: new Set() };
+      value = {
+        transactions: [],
+        priorTransactions: [],
+        pending: [],
+        payments: [],
+        keys: new Set(),
+      };
       groups.set(primary, value);
     }
     keys.forEach((key) => value!.keys.add(key));
     return value;
   }
   const priorYear = Number(input.date.slice(0, 4)) - 1;
-  const lookback = `${priorYear}${input.date.slice(4)}`;
+  const lookback = input.analysisStart ?? `${priorYear}${input.date.slice(4)}`;
+  const priorLookback = `${priorYear - 1}${input.date.slice(4)}`;
   for (const record of reconcileTransactions(input.transactions, input.accountId)) {
     const tx = record.transaction;
-    if (!record.selected || tx.status === 'CANCELLED' || spendingMerchant(tx)) continue;
+    if (
+      !record.selected ||
+      tx.status === 'CANCELLED' ||
+      spendingMerchant(tx) ||
+      (tx.date && tx.date < (input.analysisStart ?? priorLookback))
+    )
+      continue;
     if (tx.accountId !== input.accountId || tx.direction === 'CREDIT' || tx.transferEvidence)
       continue;
     if (
@@ -84,7 +102,6 @@ export function discoverBills(input: {
       tx.amountOere < 0 ||
       !tx.date ||
       tx.date > input.date ||
-      tx.date < lookback ||
       (input.coverage.from && tx.date < input.coverage.from) ||
       (input.coverage.to && tx.date > input.coverage.to) ||
       tx.issues.some((issue) => issue.code === 'SOURCE_ID_COLLISION')
@@ -93,7 +110,9 @@ export function discoverBills(input: {
       continue;
     }
     const target = group(tx);
-    if (tx.status === 'PENDING') target?.pending.push(tx);
+    if (tx.date < lookback) {
+      if (tx.status === 'BOOKED') target?.priorTransactions.push(tx);
+    } else if (tx.status === 'PENDING') target?.pending.push(tx);
     else target?.transactions.push(tx);
   }
   for (const payment of new Map(input.payments.map((p) => [p.id, p])).values()) {
@@ -114,6 +133,7 @@ export function discoverBills(input: {
   if (anonymousRent && namedRentGroups.length === 1) {
     const [, namedRent] = namedRentGroups[0]!;
     namedRent.transactions.push(...anonymousRent.transactions);
+    namedRent.priorTransactions.push(...anonymousRent.priorTransactions);
     namedRent.pending.push(...anonymousRent.pending);
     namedRent.payments.push(...anonymousRent.payments);
     anonymousRent.keys.forEach((key) => namedRent.keys.add(key));
@@ -124,34 +144,67 @@ export function discoverBills(input: {
     const txs = group.transactions.sort(
       (a, b) => a.date!.localeCompare(b.date!) || a.id.localeCompare(b.id),
     );
+    // One older booking can corroborate an annual payment inside the planning window.
+    if (txs.length === 1) {
+      const current = txs[0]!;
+      const previous = group.priorTransactions.filter(
+        (tx) => frequency([tx, current]) === 'YEARLY',
+      );
+      if (previous.length === 1) txs.unshift(previous[0]!);
+    }
     const pending = group.pending.sort(
       (a, b) => a.date!.localeCompare(b.date!) || a.id.localeCompare(b.id),
     );
     const evidence = [...txs, ...pending].sort(
       (a, b) => a.date!.localeCompare(b.date!) || a.id.localeCompare(b.id),
     );
-    const cadence = frequency(evidence);
+    const scheduledDates = [
+      ...new Set(
+        group.payments.flatMap((p) =>
+          p.expectedDate && p.expectedDate >= input.date ? [p.expectedDate] : [],
+        ),
+      ),
+    ].sort();
+    const scheduledCadence = frequency(scheduledDates.map((date) => ({ date })));
+    const cadence = frequency(evidence) ?? scheduledCadence;
     const known = [...group.keys].some((key) => key.startsWith('known:'));
     const billLike =
       known ||
-      evidence.some((record) =>
-        /forsikring|insurance|abonnement|ejerafgift/i.test(
-          `${record.text} ${record.counterparty ?? ''}`,
-        ),
+      evidence.some(
+        (record) =>
+          inferCarExpenseKind({ label: record.text + ' ' + (record.counterparty ?? '') }) ===
+            'INSPECTION' ||
+          /forsikring|insurance|abonnement|subscription|ejerafgift/i.test(
+            `${record.text} ${record.counterparty ?? ''}`,
+          ),
       );
     const latest = evidence.at(-1);
     const payment = group.payments.sort((a, b) =>
       (a.expectedDate ?? '9999').localeCompare(b.expectedDate ?? '9999'),
     )[0];
-    if (!cadence && !payment && !billLike) continue;
+    const subtype =
+      input.predictBill?.(txs) ??
+      (group.keys.has('known:rent')
+        ? 'RENT'
+        : group.keys.has('known:netflix')
+          ? 'SUBSCRIPTION'
+          : undefined);
+    if (!cadence && !payment && !billLike && !subtype) continue;
     const amounts = evidence.map((tx) => BigInt(tx.amountOere!));
     const low = amounts.reduce((a, b) => (a < b ? a : b), amounts[0] ?? 0n);
     const high = amounts.reduce((a, b) => (a > b ? a : b), 0n);
     const consistent = (high - low) * 100n <= (high * 5n > 10000n ? high * 5n : 10000n);
     const bookedCadence = frequency(txs);
     const recurring =
-      !!bookedCadence && consistent && (billLike || bookedCadence === 'YEARLY' || txs.length >= 3);
-    const record = latest ?? payment!;
+      !!bookedCadence &&
+      (consistent || subtype === 'UTILITIES') &&
+      (subtype || billLike || bookedCadence === 'YEARLY' || txs.length >= 3);
+    const confirmedSchedule =
+      scheduledCadence &&
+      scheduledCadence === cadence &&
+      payment?.amountOere != null &&
+      (!bookedCadence || bookedCadence === scheduledCadence);
+    const record = confirmedSchedule ? payment! : (latest ?? payment!);
     const label =
       knownMerchant(`${record.text} ${record.counterparty ?? ''}`) ??
       ((record.counterparty || record.text).trim().slice(0, 100) || 'Possible bill');
@@ -166,15 +219,21 @@ export function discoverBills(input: {
       label,
       amountOere: record.amountOere,
       frequency: cadence,
-      confidence: recurring ? 'RECURRING' : 'POSSIBLE',
+      ...(subtype ? { subtype } : {}),
+      confidence: recurring || confirmedSchedule ? 'RECURRING' : 'POSSIBLE',
       match: { merchantKeys: [...group.keys].slice(0, 20) },
       source: {
         kind: 'SUGGESTED',
         recordIds: ids,
-        explanation,
+        explanation: confirmedSchedule
+          ? `Scheduled recurring debits indicate ${scheduledCadence.toLowerCase()} payments. Review the scheduled amount and frequency.`
+          : explanation,
         period:
           input.coverage.from && input.coverage.to
-            ? { from: input.coverage.from, to: input.coverage.to }
+            ? {
+                from: input.analysisStart ?? input.coverage.from,
+                to: input.date < input.coverage.to ? input.date : input.coverage.to,
+              }
             : null,
       },
     });

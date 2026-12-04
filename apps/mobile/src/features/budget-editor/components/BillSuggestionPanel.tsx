@@ -46,8 +46,11 @@ export function BillSuggestionPanel({
             {remaining.map((suggestion) => (
               <View key={suggestion.id} style={styles.suggestion}>
                 <AppText variant="label">
-                  {suggestion.label} ·{' '}
-                  {suggestion.confidence === 'RECURRING' ? 'Recurring pattern' : 'Possible bill'}
+                  {suggestion.label}
+                  {suggestion.subtype
+                    ? ' · ' + suggestion.subtype.toLowerCase().replace('_', ' ')
+                    : ''}{' '}
+                  · {suggestion.confidence === 'RECURRING' ? 'Recurring pattern' : 'Possible bill'}
                 </AppText>
                 <AppText>
                   {suggestion.amountOere === null
@@ -56,7 +59,7 @@ export function BillSuggestionPanel({
                   ·{' '}
                   {suggestion.frequency
                     ? billFrequencyLabels[suggestion.frequency]
-                    : 'Monthly (default)'}
+                    : 'Confirm how often you pay'}
                 </AppText>
                 <Disclosure label="Source details">
                   <AppText variant="small">{suggestion.source.explanation}</AppText>

@@ -13,7 +13,11 @@ test('NFR-07: merchant evaluation reports repeatable held-out metrics without ra
   assert.equal(report.split, 'leave-one-merchant-group-out');
   assert.equal(report.examples, report.merchants);
   assert.equal(report.lookup.misallocatedOere, 0);
-  assert.equal(report.candidate.misallocatedOere, 9900);
+  assert.equal(report.modelVersion, 'merchant-text-amount-nb-v2');
+  assert.equal(report.examples, 24);
+  assert.equal(report.candidate.misallocatedOere, 0);
+  assert.equal(report.hybrid.misallocatedOere, 0);
+  assert.equal(report.hybrid.reviewedCount, 8);
   assert.ok(report.hybrid.reviewRate < report.lookup.reviewRate);
   assert.doesNotMatch(result.stdout, /Netto|Matas|Dagligvarer/);
 });

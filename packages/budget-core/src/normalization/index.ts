@@ -299,6 +299,8 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
           'Explicit direction takes precedence over the source sign.',
         ),
       );
+    const rawMcc = typeof raw.mcc === 'number' ? String(raw.mcc) : text(raw.mcc);
+    const mcc = rawMcc && /^\d{4}$/.test(rawMcc) ? rawMcc : undefined;
     return TransactionSchema.parse({
       id,
       sourceId,
@@ -313,6 +315,7 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
         text(raw.originalTransactionText) ??
         'Unlabelled transaction',
       counterparty: text(raw.counterpartyName),
+      ...(mcc ? { mcc } : {}),
       transferEvidence:
         text(raw.channel)?.toUpperCase() === 'INTERNAL_TRANSFER'
           ? 'EXPLICIT_INTERNAL_TRANSFER'

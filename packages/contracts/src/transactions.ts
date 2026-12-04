@@ -12,6 +12,7 @@ export const OriginalMoneySchema = z.strictObject({
   amount: z.string().nullable(),
   currency: CurrencySchema.nullable(),
 });
+export const MerchantCategoryCodeSchema = z.string().regex(/^\d{4}$/);
 export const TransactionSchema = z.strictObject({
   id: IdSchema,
   sourceId: z.string().nullable(),
@@ -25,6 +26,7 @@ export const TransactionSchema = z.strictObject({
   conversionBasis: z.enum(['ACCOUNT_AMOUNT', 'DKK_AMOUNT', 'FX_RATE', 'UNAVAILABLE']),
   text: z.string(),
   counterparty: z.string().nullable(),
+  mcc: MerchantCategoryCodeSchema.optional(),
   issues: z.array(IssueSchema),
   transferEvidence: z.enum(['EXPLICIT_INTERNAL_TRANSFER', 'SAME_ACCOUNT']).nullable().optional(),
 });

@@ -44,7 +44,11 @@ it('opens Budget and navigates all four labelled tabs without creating a budget'
     await fireEvent.press(screen.getByRole('tab', { name }));
     expect(await screen.findByRole('header', { name })).toBeVisible();
     expect(screen.getByRole('tab', { name })).toBeSelected();
-    expect(screen.getByText('This section is not available in this prototype.')).toBeVisible();
+    expect(
+      screen.getByText(
+        name === 'More' ? 'Demo timeline' : 'This section is not available in this prototype.',
+      ),
+    ).toBeVisible();
   }
   await fireEvent.press(screen.getByRole('tab', { name: 'Budget' }));
   expect(await screen.findByText('Your money, organised')).toBeVisible();

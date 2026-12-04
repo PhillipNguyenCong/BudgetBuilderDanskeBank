@@ -1,3 +1,4 @@
+import { BillSubtypeSchema } from '@budget-builder/contracts';
 import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -26,6 +27,7 @@ export function BudgetRowEditor({
   onAmountBlur: (rowId: string) => void;
 }) {
   const { fontScale } = useWindowDimensions();
+  const [choosingType, setChoosingType] = useState(false);
   const stacked = fontScale > 1.3;
   const [sourceOpen, setSourceOpen] = useState(false);
   return (
@@ -33,6 +35,30 @@ export function BudgetRowEditor({
       {row.suggestionConfidence === 'POSSIBLE' ? (
         <AppText variant="small">Possible bill · review before saving</AppText>
       ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: choosingType }}
+        onPress={() => setChoosingType(!choosingType)}
+      >
+        <AppText variant="small">
+          Bill type · {row.subtype?.toLowerCase().replace('_', ' ') ?? 'Choose type'}
+        </AppText>
+      </Pressable>
+      {choosingType
+        ? BillSubtypeSchema.options.map((type) => (
+            <Pressable
+              key={type}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: row.subtype === type }}
+              onPress={() => {
+                onChange({ ...row, subtype: type });
+                setChoosingType(false);
+              }}
+            >
+              <AppText>{type.toLowerCase().replace('_', ' ')}</AppText>
+            </Pressable>
+          ))
+        : null}
       {isVariableCarCost(row) ? (
         <AppText variant="small">Fuel and pay-as-you-go charging belong under Spending.</AppText>
       ) : null}
@@ -94,7 +120,12 @@ export function BudgetRowEditor({
       </View>
       <View style={styles.actions}>
         <View style={styles.frequency}>
-          <BillFrequencyPicker row={row} prefix={prefix} onChange={onChange} />
+          <BillFrequencyPicker
+            requireFrequency={row.originalSuggestion?.frequency === null}
+            row={row}
+            prefix={prefix}
+            onChange={onChange}
+          />
         </View>
         {row.source ? (
           <Pressable

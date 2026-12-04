@@ -7,6 +7,7 @@ import { AppError } from '../../shared/errors.js';
 import { demoData } from './demo-data.js';
 export interface JsonProviderOptions {
   path?: string;
+  volatile?: boolean;
   ownerId?: string;
   asOf?: Date;
   load?: () => Promise<unknown>;
@@ -21,13 +22,14 @@ export class JsonBankDataProvider implements BankDataProvider {
     ownerId: string,
   ): Promise<{ dataset: NormalizedDataset; profile: UserProfile } | null> {
     if (ownerId !== this.ownerId) return null;
-    this.loaded ??= this.load().catch(() => {
-      throw new AppError(
-        503,
-        'BANK_DATA_UNAVAILABLE',
-        'Bank data is unavailable. Check the local data configuration and restart the backend.',
-      );
-    });
+    if (this.options.volatile || !this.loaded)
+      this.loaded = this.load().catch(() => {
+        throw new AppError(
+          503,
+          'BANK_DATA_UNAVAILABLE',
+          'Bank data is unavailable. Check the local data configuration and restart the backend.',
+        );
+      });
     return structuredClone(await this.loaded);
   }
   async getProfile(ownerId: string) {

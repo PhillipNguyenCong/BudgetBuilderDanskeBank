@@ -42,7 +42,17 @@ export const CarExpenseSchema = z.strictObject({
   kind: CarExpenseKindSchema,
   basis: z.enum(['PAYMENT', 'MONTHLY_RESERVE']),
 });
+export const BillSubtypeSchema = z.enum([
+  'INSURANCE',
+  'SUBSCRIPTION',
+  'RENT',
+  'UTILITIES',
+  'TELECOM',
+  'OTHER_FIXED',
+]);
+export type BillSubtype = z.infer<typeof BillSubtypeSchema>;
 export const FixedExpenseRowSchema = BudgetRowSchema.extend({
+  subtype: BillSubtypeSchema.optional(),
   carExpense: CarExpenseSchema.optional(),
   suggestionConfidence: z.enum(['RECURRING', 'POSSIBLE']).optional(),
   match: BillMatchSchema.optional(),

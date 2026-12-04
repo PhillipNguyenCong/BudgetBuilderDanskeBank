@@ -1,3 +1,5 @@
+import { DemoTimelineActionSchema } from '@budget-builder/contracts';
+import type { createDemoTimeline } from './infrastructure/banking/demo-timeline.js';
 import express from 'express';
 import { UserService } from './features/users/service.js';
 import { userRoutes } from './features/users/routes.js';
@@ -24,9 +26,12 @@ export interface AppDependencies {
   bank: BankDataProvider;
   budgets: BudgetRepository;
   identity: IdentityProvider;
+  timeline?: ReturnType<typeof createDemoTimeline>;
   clock?: () => Date;
   id?: () => string;
   corrections?: CorrectionRepository;
+  predictBill?: AccountService['predictBill'];
+  merchantRelease?: NonNullable<AccountService['merchantRelease']>;
 }
 export function createApp(dependencies: AppDependencies) {
   const app = express();
@@ -38,7 +43,27 @@ export function createApp(dependencies: AppDependencies) {
   });
   app.use('/health', healthRouter);
   app.use(express.json({ limit: '1mb' }));
-  const accounts = new AccountService(dependencies.bank),
+  const demo = express.Router();
+  const timeline = dependencies.timeline;
+  if (timeline) {
+    demo.get('/demo/timeline', (_req, res) => res.json(timeline.state()));
+    demo.post('/demo/timeline', (req, res) => {
+      const input = DemoTimelineActionSchema.safeParse(req.body);
+      if (!input.success) {
+        res
+          .status(400)
+          .json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid demo action.' } });
+        return;
+      }
+      timeline.change(input.data.action);
+      res.json(timeline.state());
+    });
+  }
+  const accounts = new AccountService(
+      dependencies.bank,
+      dependencies.merchantRelease,
+      dependencies.predictBill,
+    ),
     budgets = new BudgetService(
       dependencies.budgets,
       accounts,
@@ -58,6 +83,7 @@ export function createApp(dependencies: AppDependencies) {
       res.locals.userId = identity.userId;
       next();
     },
+    demo,
     userRoutes(new UserService(dependencies.bank)),
     accountRoutes(accounts),
     transactionsRoutes(accounts),

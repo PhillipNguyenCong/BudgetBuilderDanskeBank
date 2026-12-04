@@ -196,12 +196,10 @@ it('keeps a possible bill editable when its missing amount needs correction', as
   const field = screen.getByLabelText(
     'Car insurance / bilforsikring included bill 1 amount in DKK',
   );
-  await fireEvent.changeText(field, '240000');
+  await fireEvent.changeText(field, '252000');
   await press('Fill in my budget');
-  expect(screen.getByText(/Your monthly bills exceed 85%/)).toBeVisible();
-  expect(field).toHaveDisplayValue('240000');
-  await fireEvent.changeText(field, '1200');
-  await press('Fill in my budget');
-  expect(screen.getByLabelText('Bills 100 kr.')).toBeVisible();
+  expect(screen.getByText(/Bills exceed your monthly income by 1.000 kr/)).toBeVisible();
+  expect(screen.getByLabelText('Bills 21.000 kr.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   expect(screen.getByText(/1 possible bill included/)).toBeVisible();
 });

@@ -20,6 +20,9 @@ type Movement = Pick<Transaction, 'text' | 'counterparty'>;
 export function billMerchantKeys(record: Movement): string[] {
   const known = knownMerchant(`${record.text} ${record.counterparty ?? ''}`);
   const payee = normalized(record.counterparty ?? '');
+  const policyId = normalized(record.text).match(
+    /\b(?:police|policenr|policy|aftalenr|agreement)\s+(?:nr\s+)?(\d+)\b/,
+  )?.[1];
   const description = normalized(record.text)
     .replace(
       /\b(?:january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|marts|maj|juni|juli|oktober|november|december|\d{4,})\b/g,
@@ -29,6 +32,13 @@ export function billMerchantKeys(record: Movement): string[] {
     .trim();
   return [
     ...new Set([
+      ...(!known &&
+      payee &&
+      description &&
+      description !== payee &&
+      payee.length + description.length < 185
+        ? [`agreement:${payee}|${description}${policyId ? ' ' + policyId : ''}`]
+        : []),
       ...(known ? [`known:${known.toLowerCase()}`] : []),
       ...(payee ? [`payee:${payee}`] : []),
       ...(!known && description ? [`description:${description}`] : []),
@@ -37,6 +47,8 @@ export function billMerchantKeys(record: Movement): string[] {
 }
 export function billMatchScore(record: Movement, match: { merchantKeys: string[] }): number {
   const keys = billMerchantKeys(record);
+  const agreement = match.merchantKeys.find((key) => key.startsWith('agreement:'));
+  if (agreement) return keys.includes(agreement) ? 4 : 0;
   const payees = keys.filter((key) => key.startsWith('payee:'));
   const savedPayees = match.merchantKeys.filter((key) => key.startsWith('payee:'));
   const sharedKnownMerchant = keys.some(
@@ -60,6 +72,8 @@ export function billMatchScore(record: Movement, match: { merchantKeys: string[]
 
 // Generic descriptions and Rent aliases do not identify different named payees.
 export function billIdentityKeys(match: { merchantKeys: string[] }): string[] {
+  const agreements = match.merchantKeys.filter((key) => key.startsWith('agreement:'));
+  if (agreements.length) return agreements;
   const known = match.merchantKeys.filter(
     (key) => key.startsWith('known:') && key !== 'known:rent',
   );

@@ -52,8 +52,9 @@ export function insertSuggestedBills(
       id,
       label: suggestion.label,
       amountOere: suggestion.amountOere ?? 0,
-      frequency: suggestion.frequency ?? 'MONTHLY',
+      ...(suggestion.frequency ? { frequency: suggestion.frequency } : {}),
       suggestionConfidence: suggestion.confidence,
+      ...(suggestion.subtype ? { subtype: suggestion.subtype } : {}),
       match: suggestion.match,
       source: suggestion.source,
       originalSuggestion: {

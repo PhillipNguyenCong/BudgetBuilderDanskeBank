@@ -173,3 +173,19 @@ test('US-10: pending authorisation dates are explicit and never become booking d
   assert.equal(out.transactions[2]!.dateBasis, 'BOOKED_ON');
   assert.equal(out.transactions[3]!.date, null);
 });
+
+test('US-04: normalisation preserves only four-digit merchant codes for classification', () => {
+  const values = ['1001', 1002, 'invalid', null];
+  const result = normalizeDataset(
+    {
+      account,
+      transactions: { items: values.map((mcc, index) => ({ id: `mcc-${index}`, mcc })) },
+    },
+    'demo-user',
+    new Date('2026-09-03T12:00:00Z'),
+  );
+  assert.deepEqual(
+    result.transactions.map(({ mcc }) => mcc),
+    ['1001', '1002', undefined, undefined],
+  );
+});
