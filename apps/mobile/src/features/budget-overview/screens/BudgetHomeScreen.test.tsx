@@ -47,8 +47,13 @@ it('US-03: reopens the selected plan separately from other budgets and discloses
   expect(await screen.findByRole('header', { name: 'Household' })).toBeVisible();
   expect(screen.getAllByText('24.000 kr.')[0]!).toBeVisible();
   expect(screen.queryByText('Forecast unavailable')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Choose budget' }));
+  const switcher = screen.getByRole('button', { name: 'Switch budget' });
+  await fireEvent.press(switcher);
   expect(screen.getByRole('radio', { name: 'Household' })).toBeChecked();
+  await fireEvent.press(switcher);
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(callbacks.onSelect).not.toHaveBeenCalled();
+  await fireEvent.press(switcher);
   expect(screen.getByRole('radio', { name: 'My budget' })).not.toBeChecked();
   await fireEvent.press(screen.getByRole('radio', { name: 'My budget' }));
   expect(callbacks.onSelect).toHaveBeenCalledWith('one');
