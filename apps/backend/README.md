@@ -18,6 +18,8 @@ To use your approved synthetic file, set `BANK_DATA_FILE` to its absolute local 
 
 To extend the approved September 2026 demo export for November testing, point `BANK_DATA_FILE` at the original and run `node --env-file=apps/backend/.env scripts/extend-demo-activity.mjs apps/backend/.env.demo-data.json` from the repository root. The command writes a new ignored file with 36 additional synthetic records and preserves the source account and records. Point `BANK_DATA_FILE` at the generated file and restart to load it. Restarting a memory-backed server clears its saved budgets.
 
+With memory storage and `BANK_DATA_FILE` configured, the standard startup adds Hverdagskonto alongside NemKonto. The account picker lists Hverdagskonto under **Accounts with a budget**. Open **Budget → Budget log** for its five completed months (July–November 2026). Open **Create budget → NemKonto** for auto-create. Restart the backend to restore the single preloaded budget and free NemKonto for another rehearsal. Set `DEMO_HVERDAGSKONTO=off` to run a single-account demo with your configured export.
+
 ```dotenv
 BUDGET_STORAGE=memory
 # BANK_DATA_FILE=/absolute/path/to/approved-demo-data.json

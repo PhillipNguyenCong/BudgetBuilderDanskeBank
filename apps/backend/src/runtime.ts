@@ -8,6 +8,7 @@ import { PostgresBudgetRepository } from './features/budgets/postgres-repository
 import { JsonBankDataProvider } from './infrastructure/banking/json-bank-data-provider.js';
 import { demoIdentity, DEMO_USER_ID } from './infrastructure/identity/demo-identity.js';
 import { PostgresCorrectionRepository } from './features/spending/postgres-repository.js';
+import { createHverdagskontoDemo } from './infrastructure/banking/hverdagskonto-demo.js';
 export function createLocalRuntime(environment: NodeJS.ProcessEnv = process.env) {
   const identity = demoIdentity(environment);
   const mode = environment.BUDGET_STORAGE ?? 'memory';
@@ -15,6 +16,10 @@ export function createLocalRuntime(environment: NodeJS.ProcessEnv = process.env)
     throw new Error('BUDGET_STORAGE must be memory or postgres.');
   if (mode === 'postgres' && !environment.DATABASE_URL)
     throw new Error('DATABASE_URL is required for PostgreSQL mode.');
+  const showcase =
+    mode === 'memory' &&
+    Boolean(environment.BANK_DATA_FILE) &&
+    environment.DEMO_HVERDAGSKONTO !== 'off';
   const timeline =
     mode === 'memory' &&
     !environment.BANK_DATA_FILE &&
@@ -28,6 +33,7 @@ export function createLocalRuntime(environment: NodeJS.ProcessEnv = process.env)
     ...(environment.BANK_DATA_FILE ? { path: environment.BANK_DATA_FILE } : {}),
     ...(environment.DATA_AS_OF ? { asOf: new Date(environment.DATA_AS_OF) } : {}),
   });
+  const demo = showcase ? createHverdagskontoDemo(bank, DEMO_USER_ID) : undefined;
   return createApp({
     identity,
     ...(timeline ? { timeline, clock: timeline.clock } : {}),
@@ -45,8 +51,9 @@ export function createLocalRuntime(environment: NodeJS.ProcessEnv = process.env)
     ...(environment.MERCHANT_MODEL_FILE
       ? { merchantRelease: loadMerchantRelease(environment.MERCHANT_MODEL_FILE) }
       : {}),
-    bank,
-    budgets: mode === 'memory' ? new MemoryBudgetRepository() : new PostgresBudgetRepository(),
+    bank: demo?.bank ?? bank,
+    budgets:
+      mode === 'memory' ? new MemoryBudgetRepository(demo?.budget) : new PostgresBudgetRepository(),
     ...(mode === 'postgres' ? { corrections: new PostgresCorrectionRepository() } : {}),
   });
 }
