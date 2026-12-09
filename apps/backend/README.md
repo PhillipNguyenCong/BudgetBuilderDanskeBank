@@ -20,6 +20,8 @@ To extend the approved September 2026 demo export for November testing, point `B
 
 With memory storage and `BANK_DATA_FILE` configured, the standard startup adds Hverdagskonto alongside NemKonto. The account picker lists Hverdagskonto under **Accounts with a budget**. Open **Budget → Budget log** for its five completed months (July–November 2026). Open **Create budget → NemKonto** for auto-create. Restart the backend to restore the single preloaded budget and free NemKonto for another rehearsal. Set `DEMO_HVERDAGSKONTO=off` to run a single-account demo with your configured export.
 
+`DELETE /api/v1/budgets/:id` returns HTTP 204 once the budget is absent for the current owner. Deletion frees the account for a new budget and removes budget-specific corrections. Banking records remain available. Deleting the preloaded budget lasts until the demo backend restarts.
+
 ```dotenv
 BUDGET_STORAGE=memory
 # BANK_DATA_FILE=/absolute/path/to/approved-demo-data.json

@@ -225,6 +225,11 @@ export const openapi = {
     },
     '/api/v1/budgets/{id}': {
       get: read('Budget', 'getBudget', [id]),
+      delete: {
+        operationId: 'deleteBudget',
+        parameters: [id],
+        responses: { '204': { description: 'Budget absent for the current owner' }, ...errors },
+      },
       put: {
         operationId: 'replaceBudgetPlan',
         parameters: [id],

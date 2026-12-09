@@ -29,6 +29,11 @@ export class MemoryCorrectionRepository implements CorrectionRepository {
       [...this.records.values()].filter((r) => r.ownerId === ownerId && r.budgetId === budgetId),
     );
   }
+  removeBudget(ownerId: string, budgetId: string) {
+    for (const [key, record] of this.records) {
+      if (record.ownerId === ownerId && record.budgetId === budgetId) this.records.delete(key);
+    }
+  }
   async save(input: Parameters<CorrectionRepository['save']>[0]) {
     if (this.budgetRevision(input.ownerId, input.budgetId) !== input.expectedBudgetRevision)
       throw new BudgetRevisionConflict();

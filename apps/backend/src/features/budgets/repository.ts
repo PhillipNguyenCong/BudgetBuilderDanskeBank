@@ -12,6 +12,7 @@ export interface BudgetRepository {
   list(ownerId: string): Promise<StoredBudget[]>;
   find(ownerId: string, id: string): Promise<StoredBudget | null>;
   create(budget: StoredBudget): Promise<StoredBudget>;
+  delete(ownerId: string, id: string): Promise<boolean>;
   update(
     ownerId: string,
     id: string,

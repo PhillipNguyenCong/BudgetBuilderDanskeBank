@@ -18,6 +18,19 @@ export async function createBudget(accountId: string, plan: BudgetPlan, signal?:
 export function getBudget(id: string) {
   return requestJson(`/api/v1/budgets/${encodeURIComponent(id)}`, BudgetSchema);
 }
+export function deleteBudget(id: string) {
+  return requestJson(
+    `/api/v1/budgets/${encodeURIComponent(id)}`,
+    {
+      parse(value) {
+        if (value !== undefined) throw new Error('Expected an empty deletion response.');
+      },
+    },
+    undefined,
+    undefined,
+    { method: 'DELETE' },
+  );
+}
 export function updateBudget(id: string, expectedRevision: number, plan: BudgetPlan) {
   const body = UpdateBudgetSchema.parse({ expectedRevision, plan });
   return requestJson(

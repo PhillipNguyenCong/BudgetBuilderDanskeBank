@@ -59,6 +59,13 @@ export function createApp(dependencies: AppDependencies) {
       res.json(timeline.state());
     });
   }
+  const corrections =
+    dependencies.corrections ??
+    new MemoryCorrectionRepository((ownerId, budgetId) =>
+      dependencies.budgets instanceof MemoryBudgetRepository
+        ? dependencies.budgets.currentRevision(ownerId, budgetId)
+        : null,
+    );
   const accounts = new AccountService(
       dependencies.bank,
       dependencies.merchantRelease,
@@ -69,6 +76,9 @@ export function createApp(dependencies: AppDependencies) {
       accounts,
       dependencies.clock,
       dependencies.id,
+      corrections instanceof MemoryCorrectionRepository
+        ? (ownerId, id) => corrections.removeBudget(ownerId, id)
+        : undefined,
     );
   app.use(
     '/api/v1',
@@ -89,19 +99,7 @@ export function createApp(dependencies: AppDependencies) {
     transactionsRoutes(accounts),
     paymentsRoutes(accounts),
     budgetRoutes(budgets),
-    spendingRoutes(
-      new SpendingService(
-        budgets,
-        accounts,
-        dependencies.corrections ??
-          new MemoryCorrectionRepository((ownerId, budgetId) =>
-            dependencies.budgets instanceof MemoryBudgetRepository
-              ? dependencies.budgets.currentRevision(ownerId, budgetId)
-              : null,
-          ),
-        dependencies.clock,
-      ),
-    ),
+    spendingRoutes(new SpendingService(budgets, accounts, corrections, dependencies.clock)),
   );
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });

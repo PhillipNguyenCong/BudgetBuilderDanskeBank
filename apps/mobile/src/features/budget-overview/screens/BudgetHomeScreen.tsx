@@ -4,7 +4,7 @@ import { BudgetMonthSchema } from '@budget-builder/contracts';
 import { Pressable, View } from 'react-native';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { Screen } from '../../../foundation/components/Screen';
-import { listBudgets } from '../../budget-shared';
+import { deleteBudget, listBudgets } from '../../budget-shared';
 import { BudgetsError } from '../components/BudgetsError';
 import { BudgetsLoading } from '../components/BudgetsLoading';
 import { SavedBudgetsReady } from '../components/SavedBudgetsReady';
@@ -25,6 +25,7 @@ export function BudgetHomeScreen({
   onSelect,
   active = true,
   load = listBudgets,
+  removeBudget = deleteBudget,
   loadSpending = getSpendingSummary,
   onOpenPot,
   onOpenActivity,
@@ -39,11 +40,12 @@ export function BudgetHomeScreen({
   onSelect: (id: string) => void;
   active?: boolean;
   load?: typeof listBudgets;
+  removeBudget?: typeof deleteBudget;
   loadSpending?: typeof getSpendingSummary;
   onOpenPot?: (budgetId: string, potId: string) => void;
   onOpenActivity?: (budgetId: string) => void;
 }) {
-  const { state, retry } = useSavedBudgets(active, load, selectedId);
+  const { state, retry, remove } = useSavedBudgets(active, load, selectedId);
   const selected =
     state.status === 'ready'
       ? (state.budgets.find((budget) => budget.id === selectedId) ??
@@ -123,6 +125,11 @@ export function BudgetHomeScreen({
           selected={selected}
           onSelect={onSelect}
           onCreate={onCreate}
+          onDelete={async (id) => {
+            await removeBudget(id);
+            remove(id);
+            onSelect('');
+          }}
           onRetry={retry}
           showRefresh={
             !!state.refreshError ||

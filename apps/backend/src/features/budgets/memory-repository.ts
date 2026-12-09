@@ -28,6 +28,9 @@ export class MemoryBudgetRepository implements BudgetRepository {
     this.records.set(budget.id, structuredClone(budget));
     return structuredClone(budget);
   }
+  async delete(ownerId: string, id: string) {
+    return this.records.get(id)?.ownerId === ownerId && this.records.delete(id);
+  }
   async update(ownerId: string, id: string, revision: number, plan: BudgetPlan, updatedAt: string) {
     const b = this.records.get(id);
     if (!b || b.ownerId !== ownerId) return null;

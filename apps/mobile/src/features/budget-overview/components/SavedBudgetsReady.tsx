@@ -4,6 +4,7 @@ import { AccessibilityInfo, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { Button } from '../../../foundation/components/Button';
 import { BudgetSwitcher } from './BudgetSwitcher';
+import { DeleteBudgetAction } from './DeleteBudgetAction';
 import { SavedBudgetOverview } from './SavedBudgetOverview';
 import type { SpendingState } from '../hooks/useSpendingSummary';
 
@@ -13,6 +14,7 @@ export function SavedBudgetsReady({
   selected,
   onSelect,
   onCreate,
+  onDelete,
   onRetry,
   showRefresh,
   spending,
@@ -26,6 +28,7 @@ export function SavedBudgetsReady({
   selected?: Budget;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onDelete: (id: string) => Promise<void>;
   onRetry: () => void;
   showRefresh: boolean;
   spending: SpendingState;
@@ -48,7 +51,7 @@ export function SavedBudgetsReady({
       ) : null}
       {selected ? (
         <SavedBudgetOverview
-          key={selected.id}
+          key={`overview-${selected.id}`}
           active={active}
           budget={selected}
           headingFocusTarget={heading}
@@ -69,6 +72,13 @@ export function SavedBudgetsReady({
       <Button label="New budget" variant="secondary" onPress={onCreate} />
       {showRefresh ? (
         <Button label="Refresh budgets" variant="secondary" onPress={onRetry} />
+      ) : null}
+      {selected ? (
+        <DeleteBudgetAction
+          key={`delete-${selected.id}`}
+          name={selected.plan.name}
+          onDelete={() => onDelete(selected.id)}
+        />
       ) : null}
     </>
   );

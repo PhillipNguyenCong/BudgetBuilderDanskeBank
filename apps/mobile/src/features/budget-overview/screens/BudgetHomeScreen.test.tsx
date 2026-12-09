@@ -1,7 +1,8 @@
 import { calculatePlan } from '@budget-builder/budget-core/allocations';
 import { BudgetSchema, createBudgetExample } from '@budget-builder/contracts';
-import { fireEvent, render, screen, within, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { BudgetHomeScreen } from './BudgetHomeScreen';
 import { spendingSummary } from '../../../tests/spendingFixtures';
 jest.mock('../api', () => ({
@@ -24,6 +25,39 @@ const saved = BudgetSchema.parse({
 });
 const callbacks = { onCreate: jest.fn(), onPreview: jest.fn(), onSelect: jest.fn() };
 beforeEach(() => jest.clearAllMocks());
+
+it('confirms deletion before removing the last saved budget and clears its selection', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const load = jest.fn().mockResolvedValueOnce([saved]).mockResolvedValue([]);
+  const removeBudget = jest.fn(async (_id: string) => {});
+  try {
+    function SelectedBudget() {
+      const [id, select] = useState(saved.id);
+      return (
+        <BudgetHomeScreen
+          {...callbacks}
+          selectedId={id || undefined}
+          onSelect={select}
+          load={load}
+          removeBudget={removeBudget}
+        />
+      );
+    }
+    await render(<SelectedBudget />);
+    const action = await screen.findByRole('button', { name: 'Delete budget' });
+    await fireEvent.press(action);
+    expect(alert.mock.calls[0]?.[1]).toContain(saved.plan.name);
+    expect(removeBudget).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: saved.plan.name })).toBeVisible();
+    await act(async () => {
+      alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive')?.onPress?.();
+    });
+    expect(await screen.findByText('Your money, organised')).toBeVisible();
+    expect(removeBudget).toHaveBeenCalledWith(saved.id);
+  } finally {
+    alert.mockRestore();
+  }
+});
 it('US-01/03: failed budget loading never shows a false first-budget introduction', async () => {
   const load = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
   await render(<BudgetHomeScreen {...callbacks} load={load} />);

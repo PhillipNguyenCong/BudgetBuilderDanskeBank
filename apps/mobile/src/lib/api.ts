@@ -39,7 +39,8 @@ export async function requestJson<T>(
   schema: { parse(value: unknown): T },
   signal?: AbortSignal,
   baseUrl = process.env.EXPO_PUBLIC_API_URL,
-  options?: { method: 'POST' | 'PUT'; body: unknown; resourceLabel?: string },
+  options?:
+    { method: 'POST' | 'PUT'; body: unknown; resourceLabel?: string } | { method: 'DELETE' },
 ): Promise<T> {
   if (!baseUrl)
     throw new Error(
@@ -50,19 +51,21 @@ export async function requestJson<T>(
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, 10000);
+  const write = options?.method !== 'DELETE' ? options : undefined;
   try {
     let response: Response;
     try {
       response = await fetch(baseUrl.replace(/\/$/, '') + path, {
         headers: {
           Accept: 'application/json',
-          ...(options ? { 'Content-Type': 'application/json' } : {}),
+          ...(write ? { 'Content-Type': 'application/json' } : {}),
         },
-        ...(options ? { method: options.method, body: JSON.stringify(options.body) } : {}),
+        ...(options ? { method: options.method } : {}),
+        ...(write ? { body: JSON.stringify(write.body) } : {}),
         signal: controller.signal,
       });
     } catch {
-      if (options) throw unconfirmed(options.resourceLabel);
+      if (write) throw unconfirmed(write.resourceLabel);
       throw new Error(
         'Cannot connect to the demo backend. Check your Wi-Fi connection and try again.',
       );
@@ -75,21 +78,21 @@ export async function requestJson<T>(
       } catch {
         /* Error bodies are optional and never displayed verbatim. */
       }
-      if (options && response.status >= 500 && response.status !== 503)
-        throw unconfirmed(options.resourceLabel);
+      if (write && response.status >= 500 && response.status !== 503)
+        throw unconfirmed(write.resourceLabel);
       throw new ApiError(
         code,
         safeMessages[code] ??
-          (options
+          (write
             ? 'Could not save the budget. Your inputs are still here. Please try again.'
             : 'Could not load your account data. Please try again.'),
         response.status,
       );
     }
     try {
-      return schema.parse(await response.json());
+      return schema.parse(response.status === 204 ? undefined : await response.json());
     } catch {
-      if (options) throw unconfirmed(options.resourceLabel);
+      if (write) throw unconfirmed(write.resourceLabel);
       throw new Error('The backend returned an unexpected response. Please try again.');
     }
   } finally {

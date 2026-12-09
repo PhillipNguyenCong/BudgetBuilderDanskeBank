@@ -50,5 +50,13 @@ export function useSavedBudgets(active: boolean, load = listBudgets, selectedId?
         ? { ...state, refreshing: true }
         : state,
     retry: () => setAttempt((value) => value + 1),
+    remove: (id: string) => {
+      setState((previous) =>
+        previous.status === 'ready'
+          ? { ...previous, budgets: previous.budgets.filter((budget) => budget.id !== id) }
+          : previous,
+      );
+      setAttempt((value) => value + 1);
+    },
   };
 }

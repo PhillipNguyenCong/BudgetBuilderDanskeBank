@@ -231,11 +231,27 @@ test('internal failures return safe errors without exposing database details', a
         throw new Error('not used');
       },
       update: async () => null,
+      delete: async () => false,
     },
   });
   const response = await request(app).get('/api/v1/budgets').expect(500);
   ErrorSchema.parse(response.body);
   assert.ok(!JSON.stringify(response.body).includes('secret-password'));
+});
+
+test('FR-01: deletion is owner-scoped, repeatable and releases the account', async () => {
+  const f = fixture();
+  const { body: budget } = await request(f.app).post('/api/v1/budgets').send(body()).expect(201);
+  const budgetUrl = '/api/v1/budgets/' + budget.id;
+  f.user('another-user');
+  await request(f.app).delete(budgetUrl).expect(204);
+  f.user('demo-user');
+  await request(f.app).get(budgetUrl).expect(200);
+  await request(f.app).delete(budgetUrl).expect(204);
+  await request(f.app).delete(budgetUrl).expect(204);
+  await request(f.app).get(budgetUrl).expect(404);
+  assert.deepEqual((await request(f.app).get('/api/v1/budgets').expect(200)).body.items, []);
+  await request(f.app).post('/api/v1/budgets').send(body()).expect(201);
 });
 
 test('fixed bill frequency survives save/reopen and backend totals use monthly allocations', async () => {

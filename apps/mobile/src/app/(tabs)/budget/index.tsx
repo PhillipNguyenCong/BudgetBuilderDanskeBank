@@ -22,7 +22,7 @@ export default function Budget() {
           params: { budgetId: id, month: selectedMonth, review: 'undated' },
         })
       }
-      selectedId={typeof budgetId === 'string' ? budgetId : undefined}
+      selectedId={typeof budgetId === 'string' && budgetId ? budgetId : undefined}
       onSelect={(id) => router.setParams({ budgetId: id, month: '' })}
       onCreate={() => router.push('/budget/select-account')}
       onPreview={() => router.push('/budget/widget-preview')}
