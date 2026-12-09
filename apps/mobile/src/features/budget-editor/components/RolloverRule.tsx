@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors } from '../../../foundation/theme/theme';
 import type { DraftWidget } from '../editor/draft';
@@ -46,18 +47,17 @@ export function RolloverRule({
         const disabled = option.value === 'TO_SAVINGS' && savings.length === 0;
         const checked = selected === option.value;
         return (
-          <Pressable
+          <PressFeedback
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={`${widget.name}: ${option.label}`}
             accessibilityState={{ checked, disabled }}
             disabled={disabled}
-            style={({ pressed }) => [
+            style={[
               styles.option,
               compact && styles.compactOption,
               checked && styles.selected,
               disabled && styles.disabled,
-              pressed && { opacity: 0.7 },
             ]}
             onPress={() => {
               if (option.value === 'NONE')
@@ -87,7 +87,7 @@ export function RolloverRule({
                 </AppText>
               ) : null}
             </View>
-          </Pressable>
+          </PressFeedback>
         );
       })}
       {savings.length === 0 ? (

@@ -142,7 +142,9 @@ it('US-03: routes account selection through manual creation to the saved plan wi
       { initialUrl: '/' },
     );
     await fireEvent.press(await screen.findByRole('button', { name: 'Create budget' }));
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Everyday, ••1234' }));
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Everyday, ••1234, Available balance unknown' }),
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByLabelText('Budget name')).toBeVisible();
     await fireEvent.changeText(screen.getByLabelText('Budget name'), 'November plan');

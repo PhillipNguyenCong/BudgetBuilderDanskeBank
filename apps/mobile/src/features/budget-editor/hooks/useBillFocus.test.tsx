@@ -23,6 +23,7 @@ it('focuses the new native input once, scrolls to it and moves focus without blu
     >(({ rows }) => useBillFocus(rows, true), {
       initialProps: { rows: [row] },
     });
+    result.current.viewportHeight.current = 300;
     result.current.scroll.current = {
       getInnerViewRef: () => container,
       scrollTo,
@@ -38,9 +39,14 @@ it('focuses the new native input once, scrolls to it and moves focus without blu
     expect(add).toHaveBeenCalledTimes(1);
     await rerender({ rows: [row, added] });
     expect(name.focus).toHaveBeenCalledTimes(1);
-    name.measureLayout.mockImplementation((_container, success) => success(0, 420));
+    name.measureLayout.mockImplementation((_container, success) => success(0, 420, 120, 44));
     await act(() => scheduled.at(-1)!(0));
-    expect(scrollTo).toHaveBeenCalledWith({ y: 404, animated: true });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 180, animated: true });
+    result.current.offset.current = 180;
+    scrollTo.mockClear();
+    result.current.reveal();
+    await act(() => scheduled.at(-1)!(0));
+    expect(scrollTo).not.toHaveBeenCalled();
     await rerender({ rows: [row, { ...added, label: 'Insurance' }] });
     expect(name.focus).toHaveBeenCalledTimes(1);
     await act(() => result.current.focus(added.id, 'amount'));

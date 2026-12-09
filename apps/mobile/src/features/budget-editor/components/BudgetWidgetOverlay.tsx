@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BankHeader } from '../../../foundation/components/BankHeader';
@@ -40,7 +39,6 @@ export function BudgetWidgetOverlay({
   suggestionPanel?: ReactNode;
   onAmountBlur: (rowId: string) => void;
 }) {
-  const { fontScale } = useWindowDimensions();
   const fixed = widget.type === 'FIXED_EXPENSE';
   const billFocus = useBillFocus(widget.rows, fixed);
   const heading = useRef<ComponentRef<typeof View>>(null);
@@ -83,17 +81,21 @@ export function BudgetWidgetOverlay({
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           >
             <WidgetOverlayHeader name={name} heading={heading} onClose={close} />
-            {fontScale <= 1.3 && !billFocus.active && !billFocus.keyboardVisible ? (
-              <WidgetOverlayTotal widget={widget} total={total} />
-            ) : null}
             <ScrollView
               ref={billFocus.scroll}
-              onContentSizeChange={billFocus.reveal}
+              onLayout={(event) => {
+                billFocus.viewportHeight.current = event.nativeEvent.layout.height;
+                billFocus.reveal();
+              }}
+              onScroll={(event) => {
+                billFocus.offset.current = event.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               contentContainerStyle={styles.content}
             >
-              {fontScale > 1.3 ? <WidgetOverlayTotal widget={widget} total={total} /> : null}
+              <WidgetOverlayTotal widget={widget} total={total} />
               {widget.type === 'FIXED_EXPENSE' ? (
                 <>
                   <BillList

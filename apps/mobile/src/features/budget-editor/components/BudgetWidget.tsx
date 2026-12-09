@@ -1,7 +1,8 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
 import { Card } from '../../../foundation/components/Card';
 import { widgetColor, WidgetIcon } from '../../budget-shared';
-import { type DraftWidget } from '../editor/draft';
+import { widgetTotal, type DraftWidget } from '../editor/draft';
 import { WidgetAmount } from './WidgetAmount';
 import { WidgetHeader } from './WidgetHeader';
 
@@ -17,7 +18,7 @@ export function BudgetWidget({
   onAmountBlur: (rowId: string) => void;
 }) {
   const { fontScale } = useWindowDimensions();
-  return (
+  const card = (
     <Card
       style={[
         styles.card,
@@ -38,16 +39,24 @@ export function BudgetWidget({
             <WidgetHeader widget={widget} />
           </View>
           <View style={[styles.amountCell, fontScale > 1.3 && { width: '100%' }]}>
-            <WidgetAmount
-              widget={widget}
-              onOpen={onOpen}
-              onChange={onChange}
-              onAmountBlur={onAmountBlur}
-            />
+            <WidgetAmount widget={widget} onChange={onChange} onAmountBlur={onAmountBlur} />
           </View>
         </View>
       </View>
     </Card>
+  );
+  if (widget.type !== 'FIXED_EXPENSE') return card;
+  const hasAmount = widget.rows.some((row) => row.input.trim() !== '');
+  return (
+    <PressFeedback
+      accessibilityRole="button"
+      accessibilityLabel={`${hasAmount ? 'Edit bills' : 'Add bills'} to ${widget.name || 'Unnamed widget'}`}
+      accessibilityHint="Opens the bill list"
+      accessibilityValue={{ text: hasAmount ? widgetTotal(widget) : 'No bill amounts entered' }}
+      onPress={onOpen}
+    >
+      {card}
+    </PressFeedback>
   );
 }
 const styles = StyleSheet.create({

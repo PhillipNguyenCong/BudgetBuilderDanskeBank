@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { TextField } from '../../../foundation/components/TextField';
 import { formatDkk } from '../../budget-shared';
@@ -7,12 +7,10 @@ import { isAmountInput, parseAmount, widgetTotal, type DraftWidget } from '../ed
 
 export function WidgetAmount({
   widget,
-  onOpen,
   onChange,
   onAmountBlur,
 }: {
   widget: DraftWidget;
-  onOpen: () => void;
   onChange: (widget: DraftWidget) => void;
   onAmountBlur: (rowId: string) => void;
 }) {
@@ -54,18 +52,7 @@ export function WidgetAmount({
       ) : (
         <View style={styles.cell}>
           {fixed ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.amountSurface,
-                styles.actionSurface,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={`${hasBillInput ? 'Edit bills' : 'Add bills'} to ${name}`}
-              accessibilityHint="Opens the bill list"
-              accessibilityValue={{ text: hasBillInput ? total : 'No bill amounts entered' }}
-              onPress={onOpen}
-            >
+            <View style={[styles.amountSurface, styles.actionSurface]}>
               <AppText
                 variant="heading"
                 style={[styles.amountText, !hasBillInput && styles.actionText]}
@@ -87,7 +74,7 @@ export function WidgetAmount({
               <AppText variant="small" accessible={false} importantForAccessibility="no">
                 ›
               </AppText>
-            </Pressable>
+            </View>
           ) : (
             <View
               style={styles.amountSurface}
@@ -114,7 +101,6 @@ const styles = StyleSheet.create({
   },
   currency: { fontSize: 14, fontWeight: '400' },
   actionText: { color: colors.blue },
-  pressed: { opacity: 0.65 },
   amountText: {
     flex: 1,
     minWidth: 0,

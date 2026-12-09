@@ -46,7 +46,7 @@ export function AccountSelectionReady({
             onPress={() => {
               if (selectedId && canContinue) onContinue(selectedId);
             }}
-            accessibilityHint="Open manual budget setup for the selected account."
+            accessibilityHint="Open budget setup for the selected account."
           />
         </>
       ) : (

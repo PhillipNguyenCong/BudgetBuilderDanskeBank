@@ -1,5 +1,6 @@
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { BackButton } from '../../../foundation/components/BackButton';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
@@ -44,17 +45,13 @@ export function CreationHeader({
           </AppText>
         ) : null}
       </View>
-      <Pressable
+      <PressFeedback
         ref={infoRef}
         accessibilityRole="button"
         accessibilityLabel="Read more"
         disabled={busy}
         accessibilityState={{ disabled: busy }}
-        style={({ pressed }) => [
-          styles.info,
-          busy && styles.disabled,
-          pressed && !busy && styles.pressed,
-        ]}
+        style={[styles.info, busy && styles.disabled]}
         onPress={onInfo}
       >
         <View style={styles.infoMark} accessible={false}>
@@ -62,7 +59,7 @@ export function CreationHeader({
             i
           </AppText>
         </View>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -79,7 +76,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 22,
   },
-  pressed: { opacity: 0.65 },
   disabled: { opacity: 0.4 },
   infoMark: {
     width: 22,

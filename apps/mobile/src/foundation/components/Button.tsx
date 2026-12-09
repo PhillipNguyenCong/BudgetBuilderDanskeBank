@@ -1,7 +1,9 @@
 import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import { PressFeedback } from './PressFeedback';
 import { AppText } from './AppText';
 import { colors, spacing } from '../theme/theme';
+
 type Props = {
   ref?: Ref<ComponentRef<typeof Pressable>>;
   label: string;
@@ -21,7 +23,7 @@ export function Button({
   variant = 'primary',
 }: Props) {
   return (
-    <Pressable
+    <PressFeedback
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -29,11 +31,10 @@ export function Button({
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         variant === 'secondary' && styles.secondary,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
       ]}
     >
       <AppText
@@ -47,7 +48,7 @@ export function Button({
       >
         {label}
       </AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 const styles = StyleSheet.create({
@@ -61,7 +62,6 @@ const styles = StyleSheet.create({
     padding: spacing.medium,
   },
   disabled: { backgroundColor: colors.disabled },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   label: { color: colors.white, textAlign: 'center', fontWeight: '700' },
   disabledLabel: { color: colors.muted },
   secondary: { backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.blue },

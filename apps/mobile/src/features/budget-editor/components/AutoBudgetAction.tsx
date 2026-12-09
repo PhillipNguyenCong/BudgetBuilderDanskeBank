@@ -1,3 +1,4 @@
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import {
   AccessibilityInfo,
@@ -6,7 +7,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -273,7 +273,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                         {status !== 'loading' ? (
                           <View style={styles.question}>
                             {(['yes', 'no'] as const).map((choice) => (
-                              <Pressable
+                              <PressFeedback
                                 key={choice}
                                 accessibilityRole="radio"
                                 accessibilityLabel={
@@ -287,7 +287,7 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                                   {carChoice === choice ? '✓ ' : ''}
                                   {choice === 'yes' ? 'Yes' : 'No'}
                                 </AppText>
-                              </Pressable>
+                              </PressFeedback>
                             ))}
                           </View>
                         ) : null}

@@ -39,7 +39,9 @@ it('selects one eligible account and disables accounts with budgets', async () =
   await render(
     <AccountSelectionScreen onContinue={jest.fn()} load={async () => data} onBack={jest.fn()} />,
   );
-  const available = await screen.findByRole('radio', { name: 'Everyday, ••1234' });
+  const available = await screen.findByRole('radio', {
+    name: 'Everyday, ••1234, Available balance unknown',
+  });
   expect(screen.getByText('Available balance unknown')).toBeVisible();
   expect(screen.queryByText(/2 complete months/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'About account history' }));
@@ -47,7 +49,7 @@ it('selects one eligible account and disables accounts with budgets', async () =
   await fireEvent.press(
     within(screen.getByTestId('read-more-overlay')).getByRole('button', { name: 'Back' }),
   );
-  const used = screen.getByRole('radio', { name: 'Other account, ••5678' });
+  const used = screen.getByRole('radio', { name: /^Other account, ••5678, Available: .*100/ });
   expect(used).toBeDisabled();
   await fireEvent.press(available);
   expect(available).toBeChecked();

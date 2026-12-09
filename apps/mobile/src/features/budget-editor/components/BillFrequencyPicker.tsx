@@ -1,7 +1,10 @@
+import Animated from 'react-native-reanimated';
+import { dropdownEnter, dropdownExit } from '../../../foundation/theme/motion';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
 import { monthlyBillAllocation } from '@budget-builder/budget-core/allocations';
 import { BillFrequencySchema } from '@budget-builder/contracts';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { billFrequencyLabels, formatDkk } from '../../budget-shared';
@@ -31,17 +34,17 @@ export function BillFrequencyPicker({
   return (
     <>
       <View style={styles.frequencyRow}>
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={`${prefix} frequency: ${label}`}
           accessibilityState={{ expanded: choosingFrequency }}
-          style={({ pressed }) => [styles.frequencyButton, pressed && styles.pressed]}
+          style={styles.frequencyButton}
           onPress={() => setChoosingFrequency(!choosingFrequency)}
         >
           <AppText variant="small" style={styles.action}>
-            {label} ▾
+            {label} {choosingFrequency ? '▴' : '▾'}
           </AppText>
-        </Pressable>
+        </PressFeedback>
         {showMonthly ? (
           <AppText variant="small" style={styles.monthly}>
             {parsed.amount === undefined
@@ -55,14 +58,14 @@ export function BillFrequencyPicker({
         ) : null}
       </View>
       {choosingFrequency ? (
-        <View style={styles.choices}>
+        <Animated.View entering={dropdownEnter} exiting={dropdownExit} style={styles.choices}>
           {BillFrequencySchema.options.map((choice) => (
-            <Pressable
+            <PressFeedback
               key={choice}
               accessibilityRole="radio"
               accessibilityLabel={`${prefix}: ${billFrequencyLabels[choice]}`}
               accessibilityState={{ checked: choice === frequency }}
-              style={({ pressed }) => [styles.frequencyButton, pressed && styles.pressed]}
+              style={styles.frequencyButton}
               onPress={() => {
                 onChange({ ...row, frequency: choice });
                 setChoosingFrequency(false);
@@ -72,9 +75,9 @@ export function BillFrequencyPicker({
                 {choice === frequency ? '✓ ' : ''}
                 {billFrequencyLabels[choice]}
               </AppText>
-            </Pressable>
+            </PressFeedback>
           ))}
-        </View>
+        </Animated.View>
       ) : null}
     </>
   );
@@ -87,7 +90,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   action: { color: colors.blue, fontWeight: '600' },
-  pressed: { opacity: 0.65 },
   monthly: { flex: 1, textAlign: 'right', minWidth: 85 },
   choices: {
     flexDirection: 'row',

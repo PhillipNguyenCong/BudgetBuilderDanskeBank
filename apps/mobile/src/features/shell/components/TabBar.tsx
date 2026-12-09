@@ -9,7 +9,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
       style={[
         styles.bar,
         {
-          paddingBottom: insets.bottom,
+          marginBottom: insets.bottom + 8,
           paddingLeft: insets.left + 8,
           paddingRight: insets.right + 8,
         },
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.white,
     marginHorizontal: 16,
-    marginBottom: 8,
+    paddingBottom: 6,
     borderRadius: 32,
     paddingTop: 6,
     gap: 4,

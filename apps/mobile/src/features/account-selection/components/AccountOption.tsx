@@ -18,10 +18,13 @@ export function AccountOption({
     account.availableBalanceOere === null
       ? 'Available balance unknown'
       : `Available: ${new Intl.NumberFormat('en-DK', { style: 'currency', currency: account.currency }).format(account.availableBalanceOere / 100)}`;
+  const warning = account.issues.length
+    ? 'Some account details are incomplete or uncertain.'
+    : undefined;
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={`${account.name}, ${identifier}`}
+      accessibilityLabel={[account.name, identifier, balance, warning].filter(Boolean).join(', ')}
       accessibilityState={{ checked: selected, disabled: unavailable }}
       accessibilityHint={
         unavailable ? 'This account already has a budget.' : 'Select this account for your budget.'
@@ -49,9 +52,7 @@ export function AccountOption({
           Select account
         </AppText>
       )}
-      {account.issues.length > 0 ? (
-        <AppText variant="small">Some account details are incomplete or uncertain.</AppText>
-      ) : null}
+      {warning ? <AppText variant="small">{warning}</AppText> : null}
     </Pressable>
   );
 }

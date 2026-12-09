@@ -1,10 +1,13 @@
+import Animated from 'react-native-reanimated';
+import { dropdownEnter, dropdownExit } from '../../../foundation/theme/motion';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
 import { BillSubtypeSchema } from '@budget-builder/contracts';
 import { isVariableCarCost } from '@budget-builder/budget-core/allocations';
 import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { TextField } from '../../../foundation/components/TextField';
-import { colors } from '../../../foundation/theme/theme';
+import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk } from '../../budget-shared';
 import { isAmountInput, parseAmount, type DraftRow } from '../editor/draft';
 import type { BillFocus } from '../hooks/useBillFocus';
@@ -35,19 +38,22 @@ export function BudgetRowEditor({
       {row.suggestionConfidence === 'POSSIBLE' ? (
         <AppText variant="small">Possible bill · review before saving</AppText>
       ) : null}
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
+        style={styles.typeChoice}
         accessibilityState={{ expanded: choosingType }}
         onPress={() => setChoosingType(!choosingType)}
       >
         <AppText variant="small">
           Bill type · {row.subtype?.toLowerCase().replace('_', ' ') ?? 'Choose type'}
         </AppText>
-      </Pressable>
-      {choosingType
-        ? BillSubtypeSchema.options.map((type) => (
-            <Pressable
+      </PressFeedback>
+      {choosingType ? (
+        <Animated.View entering={dropdownEnter} exiting={dropdownExit}>
+          {BillSubtypeSchema.options.map((type) => (
+            <PressFeedback
               key={type}
+              style={styles.typeChoice}
               accessibilityRole="radio"
               accessibilityState={{ checked: row.subtype === type }}
               onPress={() => {
@@ -56,9 +62,10 @@ export function BudgetRowEditor({
               }}
             >
               <AppText>{type.toLowerCase().replace('_', ' ')}</AppText>
-            </Pressable>
-          ))
-        : null}
+            </PressFeedback>
+          ))}
+        </Animated.View>
+      ) : null}
       {isVariableCarCost(row) ? (
         <AppText variant="small">Fuel and pay-as-you-go charging belong under Spending.</AppText>
       ) : null}
@@ -128,7 +135,7 @@ export function BudgetRowEditor({
           />
         </View>
         {row.source ? (
-          <Pressable
+          <PressFeedback
             accessibilityRole="button"
             accessibilityLabel="Source details"
             accessibilityState={{ expanded: sourceOpen }}
@@ -138,9 +145,9 @@ export function BudgetRowEditor({
             <AppText variant="small" style={styles.link}>
               Details
             </AppText>
-          </Pressable>
+          </PressFeedback>
         ) : null}
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={`Remove ${prefix}`}
           onPress={onRemove}
@@ -149,7 +156,7 @@ export function BudgetRowEditor({
           <AppText variant="small" style={styles.muted}>
             Remove
           </AppText>
-        </Pressable>
+        </PressFeedback>
       </View>
       {sourceOpen ? <RowSourceDetails row={row} /> : null}
     </View>
@@ -166,6 +173,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 4,
   },
+  typeChoice: { minHeight: 44, justifyContent: 'center' },
   fields: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   amount: {
     textAlign: 'right',
@@ -181,7 +189,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 8,
     backgroundColor: 'transparent',
-    paddingHorizontal: 0,
+    paddingHorizontal: spacing.medium,
   },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   field: { flex: 1, minWidth: 0 },

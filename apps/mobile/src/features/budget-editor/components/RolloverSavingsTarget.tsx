@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
+import { StyleSheet } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import type { DraftWidget } from '../editor/draft';
@@ -18,7 +19,7 @@ export function RolloverSavingsTarget({
     <>
       <AppText variant="small">Choose a savings pot in this budget.</AppText>
       {savings.map((pot) => (
-        <Pressable
+        <PressFeedback
           key={pot.id}
           style={styles.option}
           accessibilityRole="radio"
@@ -30,7 +31,7 @@ export function RolloverSavingsTarget({
             {value.targetPotId === pot.id ? '✓ ' : ''}
             {pot.name || 'Unnamed savings pot'}
           </AppText>
-        </Pressable>
+        </PressFeedback>
       ))}
       {!savings.some((pot) => pot.id === value.targetPotId) ? (
         <AppText accessibilityRole="alert">Select a savings pot in this budget.</AppText>

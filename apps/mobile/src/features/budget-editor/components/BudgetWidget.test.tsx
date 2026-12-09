@@ -17,7 +17,7 @@ const amount = (value: string, row = 1) =>
 it('US-04: switches Add bills to a total, preserves incomplete input, and restores entry after clearing or removing bills', async () => {
   await render(<BudgetEditor initialPlan={manualPlan()} startBlank />);
   expect(screen.getByRole('button', { name: 'Add bills to Fixed expenses' })).toBeVisible();
-  await press('Add bills to Fixed expenses');
+  await fireEvent.press(screen.getByText('Monthly bills'));
   expect(screen.getByText('No amounts entered')).toBeVisible();
   expect(screen.getByRole('header', { name: 'Bills' })).toBeVisible();
   await press('Add bill to Fixed expenses');

@@ -1,6 +1,8 @@
 import type { Budget } from '@budget-builder/contracts';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { dropdownEnter, dropdownExit } from '../../../foundation/theme/motion';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
@@ -40,7 +42,9 @@ export function BudgetSwitcher({
         </Svg>
       </Pressable>
       {open ? (
-        <View
+        <Animated.View
+          entering={dropdownEnter}
+          exiting={dropdownExit}
           accessibilityRole="radiogroup"
           accessibilityLabel="Saved budgets"
           style={styles.options}
@@ -81,7 +85,7 @@ export function BudgetSwitcher({
               </Pressable>
             );
           })}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );

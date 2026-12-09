@@ -56,6 +56,9 @@ it('edits existing rows, removes active rows and waits for keyboard dismissal be
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
     await press('Add bill to Fixed expenses');
     await act(() => listeners.get('keyboardDidHide')?.());
+    expect(screen.getByRole('button', { name: 'Next' })).toBeVisible();
+    await act(() => listeners.get('keyboardDidShow')?.());
+    await act(() => listeners.get('keyboardDidHide')?.());
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
     await press('Back');
     expect(screen.queryByRole('header', { name: 'Bills' })).toBeNull();

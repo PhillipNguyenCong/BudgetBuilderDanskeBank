@@ -7,6 +7,8 @@ type ActiveField = { rowId: string; field: BillField };
 
 export function useBillFocus(rows: DraftRow[], enabled: boolean) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewportHeight = useRef(0);
+  const offset = useRef(0);
   const inputs = useRef(
     new Map<string, Partial<Record<BillField, ComponentRef<typeof TextInput>>>>(),
   );
@@ -26,7 +28,14 @@ export function useBillFocus(rows: DraftRow[], enabled: boolean) {
       if (input && container)
         input.measureLayout(
           container,
-          (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }),
+          (_x, y, _width, height) => {
+            if (current !== activeRef.current || viewportHeight.current <= 0) return;
+            const bottom = y + height + 16;
+            if (y < offset.current + 16)
+              scroll.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+            else if (bottom > offset.current + viewportHeight.current)
+              scroll.current?.scrollTo({ y: bottom - viewportHeight.current, animated: true });
+          },
           () => {},
         );
     });
@@ -49,11 +58,15 @@ export function useBillFocus(rows: DraftRow[], enabled: boolean) {
   }
   useEffect(() => {
     if (!enabled) return;
+    let shown = Keyboard.isVisible();
     const show = Keyboard.addListener('keyboardDidShow', () => {
+      shown = true;
       setKeyboardVisible(true);
       reveal();
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
+      if (!shown) return;
+      shown = false;
       setKeyboardVisible(false);
       clear();
     });
@@ -76,6 +89,8 @@ export function useBillFocus(rows: DraftRow[], enabled: boolean) {
 
   return {
     scroll,
+    offset,
+    viewportHeight,
     active,
     keyboardVisible,
     reveal,

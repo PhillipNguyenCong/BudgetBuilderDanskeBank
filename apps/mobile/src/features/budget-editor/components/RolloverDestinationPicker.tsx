@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { PressFeedback } from '../../../foundation/components/PressFeedback';
+import { StyleSheet } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import type { DraftWidget } from '../editor/draft';
@@ -15,7 +16,7 @@ export function RolloverDestinationPicker({
   return (
     <>
       {(['TO_NEXT_MONTH', 'TO_SAVINGS'] as const).map((destination) => (
-        <Pressable
+        <PressFeedback
           key={destination}
           accessibilityRole="radio"
           accessibilityState={{ checked: value.destination === destination }}
@@ -27,7 +28,7 @@ export function RolloverDestinationPicker({
             {value.destination === destination ? '✓ ' : ''}
             {destination === 'TO_SAVINGS' ? 'To a savings pot' : 'Add to next month’s spending'}
           </AppText>
-        </Pressable>
+        </PressFeedback>
       ))}
       {!value.destination ? (
         <AppText accessibilityRole="alert">Choose a rollover destination.</AppText>
