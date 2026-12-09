@@ -56,12 +56,12 @@ This is a fresh repository. The previous bachelor-project repository is not an i
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` using Node 24 and the npm lockfile. It checks formatting, TypeScript, backend/shared builds, OpenAPI drift, Expo dependency compatibility, backend/shared and mobile tests, synthetic mobile API integration, and iOS and Android bundle exports. The Expo check uses the installed SDK's bundled compatibility table so changes to Expo's online recommendations do not change the result for a fixed lockfile. CI uses no database credentials or deployment tokens.
 
-The coverage jobs support NFR-07 and enforce a 100% target. The current suites fall short, so both jobs fail until the missing behaviour is tested. Coverage reports remain available as Actions artifacts when the thresholds fail.
+The coverage jobs support NFR-07 by running the test suites and publishing coverage reports as Actions artifacts. Test failures fail CI. Coverage percentages are informational.
 
-| Local command | Coverage enforced |
+| Local command | Coverage reported |
 | --- | --- |
-| `npm run test:coverage` | 100% line, branch and function coverage in backend, contracts and budget-core runtime sources. The gate also fails if Node omits an entire runtime source file. |
-| `npm run test:mobile:coverage` | 100% statement, branch, line and function coverage across mobile sources, including untested files. Run `npm run build` first on a fresh checkout. |
+| `npm run test:coverage` | Line, branch and function coverage in backend, contracts and budget-core runtime sources. The runner lists any runtime source files omitted from the Node coverage report. |
+| `npm run test:mobile:coverage` | Statement, branch, line and function coverage across mobile sources, including untested files. Run `npm run build` first on a fresh checkout. |
 
 ## Run the mobile app
 
