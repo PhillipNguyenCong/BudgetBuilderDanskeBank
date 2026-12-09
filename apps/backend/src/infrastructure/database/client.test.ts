@@ -13,3 +13,22 @@ test('malformed database configuration is rejected without echoing it', () => {
     message: 'DATABASE_URL must be a valid PostgreSQL connection string.',
   });
 });
+
+test('URL validation rejects unsupported protocols and missing connection fields', () => {
+  for (const url of [
+    'https://demo@localhost/test',
+    'postgres:///test',
+    'postgres://localhost/test',
+    'postgres://demo@localhost/',
+  ]) {
+    assert.throws(() => createDatabase(url), {
+      message: 'DATABASE_URL must be a valid PostgreSQL connection string.',
+    });
+  }
+});
+
+test('valid PostgreSQL URLs initialize a client without connecting to the database', () => {
+  const url = 'postgresql://demo:synthetic@localhost/test';
+  assert.equal(typeof createDatabase(url).execute, 'function');
+  assert.equal(typeof createDatabase(url, new AbortController().signal).execute, 'function');
+});

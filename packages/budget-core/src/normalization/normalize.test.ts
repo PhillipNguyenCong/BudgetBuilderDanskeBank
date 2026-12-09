@@ -189,3 +189,31 @@ test('US-04: normalisation preserves only four-digit merchant codes for classifi
     ['1001', '1002', undefined, undefined],
   );
 });
+
+test('US-10: unsupported FX quotes preserve original amounts without fabricating DKK values', () => {
+  const quotes = ['0', '-7.45', '7.123456789', '9999999999999999'];
+  const result = normalizeDataset(
+    {
+      account,
+      transactions: {
+        items: quotes.map((fxRate, index) => ({
+          id: `fx-${index}`,
+          bookedOn: '2026-09-01',
+          status: 'BOOKED',
+          direction: 'DEBIT',
+          amount: { value: '12,99', currency: 'EUR' },
+          fxRate,
+        })),
+      },
+    },
+    'demo-user',
+    new Date('2026-09-03T12:00:00Z'),
+  );
+
+  assert.equal(result.transactions.length, quotes.length);
+  for (const transaction of result.transactions) {
+    assert.equal(transaction.amountOere, null);
+    assert.deepEqual(transaction.original, { amount: '12.99', currency: 'EUR' });
+    assert.ok(!transaction.issues.some((issue) => issue.code === 'FX_RATE_ASSUMED_QUOTE'));
+  }
+});
