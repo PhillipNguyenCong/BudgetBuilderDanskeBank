@@ -52,6 +52,17 @@ Keep requirement and story IDs stable. Update acceptance criteria when a decisio
 
 This is a fresh repository. The previous bachelor-project repository is not an implementation template or source of current requirements. The agreed directory structure is recorded above. The architectural direction is recorded in Architecture.md. Agent working rules are recorded in AGENTS.md. Forecasting, AI algorithms, saved-plan editing and persisted closed-month history/rollover execution remain subsequent work. Rules-based transaction attribution and snapshot spending guidance are now implemented.
 
+## Continuous integration
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests using Node 24 and the npm lockfile. It checks formatting, TypeScript, backend/shared builds, OpenAPI drift, Expo dependency compatibility, backend/shared and mobile tests, synthetic mobile API integration, and iOS and Android bundle exports. It uses no database credentials or deployment tokens.
+
+The coverage jobs support NFR-07 and enforce a 100% target. The current suites fall short, so both jobs fail until the missing behaviour is tested. Coverage reports remain available as Actions artifacts when the thresholds fail.
+
+| Local command | Coverage enforced |
+| --- | --- |
+| `npm run test:coverage` | 100% line, branch and function coverage in backend, contracts and budget-core runtime sources. The gate also fails if Node omits an entire runtime source file. |
+| `npm run test:mobile:coverage` | 100% statement, branch, line and function coverage across mobile sources, including untested files. Run `npm run build` first on a fresh checkout. |
+
 ## Run the mobile app
 
 Use Node 24 LTS (at least 24.3; `.nvmrc` selects 24) and npm. From this repository root:

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@budget-builder/contracts": ["../packages/contracts/src/index.ts"],
+      "@budget-builder/budget-core": ["../packages/budget-core/src/index.ts"],
+      "@budget-builder/budget-core/allocations": ["../packages/budget-core/src/allocations/index.ts"],
+      "@budget-builder/budget-core/bill-matching": ["../packages/budget-core/src/bills/matching.ts"],
+      "@budget-builder/budget-core/live-budget": ["../packages/budget-core/src/live-budget/index.ts"]
+    }
+  }
+}
