@@ -15,6 +15,10 @@ export function budgetRoutes(service: BudgetService) {
   router.get('/budgets/:id', async (req, res) => {
     res.json(await service.get(owner(res), IdSchema.parse(req.params.id)));
   });
+  router.delete('/budgets/:id', async (req, res) => {
+    await service.delete(owner(res), IdSchema.parse(req.params.id));
+    res.status(204).end();
+  });
   router.post('/budgets', async (req, res) => {
     const input = CreateBudgetSchema.parse(req.body);
     const result = await service.create(owner(res), input.accountId, input.plan);

@@ -1,4 +1,4 @@
-import { DemoScreen } from '../../features/shell/screens/DemoScreen';
+import { DemoSettings } from '../../features/shell';
 export default function More() {
-  return <DemoScreen title="More" />;
+  return <DemoSettings />;
 }

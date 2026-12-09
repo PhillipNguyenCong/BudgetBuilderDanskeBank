@@ -1,0 +1,260 @@
+{
+  "version": "bill-sequences-v1",
+  "examples": [
+    {
+      "label": "RENT",
+      "features": [
+        "husleje",
+        "north",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "indboforsikring",
+        "north",
+        "#repeated",
+        "#months12",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "rejseforsikring",
+        "north"
+      ]
+    },
+    {
+      "label": "UTILITIES",
+      "features": [
+        "elforbrug",
+        "north",
+        "#repeated",
+        "#months1",
+        "#variable"
+      ]
+    },
+    {
+      "label": "TELECOM",
+      "features": [
+        "mobilabonnement",
+        "north",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "headphones",
+        "north"
+      ]
+    },
+    {
+      "label": "SUBSCRIPTION",
+      "features": [
+        "streaming",
+        "subscription",
+        "north",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "OTHER_FIXED",
+      "features": [
+        "serviceaftale",
+        "north",
+        "#repeated",
+        "#months3",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "netto",
+        "north",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "RENT",
+      "features": [
+        "husleje",
+        "south",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "indboforsikring",
+        "south",
+        "#repeated",
+        "#months12",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "rejseforsikring",
+        "south"
+      ]
+    },
+    {
+      "label": "UTILITIES",
+      "features": [
+        "elforbrug",
+        "south",
+        "#repeated",
+        "#months1",
+        "#variable"
+      ]
+    },
+    {
+      "label": "TELECOM",
+      "features": [
+        "mobilabonnement",
+        "south",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "headphones",
+        "south"
+      ]
+    },
+    {
+      "label": "SUBSCRIPTION",
+      "features": [
+        "streaming",
+        "subscription",
+        "south",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "OTHER_FIXED",
+      "features": [
+        "serviceaftale",
+        "south",
+        "#repeated",
+        "#months3",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "netto",
+        "south",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "RENT",
+      "features": [
+        "husleje",
+        "west",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "indboforsikring",
+        "west",
+        "#repeated",
+        "#months12",
+        "#stable"
+      ]
+    },
+    {
+      "label": "INSURANCE",
+      "features": [
+        "rejseforsikring",
+        "west"
+      ]
+    },
+    {
+      "label": "UTILITIES",
+      "features": [
+        "elforbrug",
+        "west",
+        "#repeated",
+        "#months1",
+        "#variable"
+      ]
+    },
+    {
+      "label": "TELECOM",
+      "features": [
+        "mobilabonnement",
+        "west",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "headphones",
+        "west"
+      ]
+    },
+    {
+      "label": "SUBSCRIPTION",
+      "features": [
+        "streaming",
+        "subscription",
+        "west",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    },
+    {
+      "label": "OTHER_FIXED",
+      "features": [
+        "serviceaftale",
+        "west",
+        "#repeated",
+        "#months3",
+        "#stable"
+      ]
+    },
+    {
+      "label": "PURCHASE",
+      "features": [
+        "netto",
+        "west",
+        "#repeated",
+        "#months1",
+        "#stable"
+      ]
+    }
+  ]
+}

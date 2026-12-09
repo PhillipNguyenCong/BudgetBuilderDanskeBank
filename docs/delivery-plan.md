@@ -4,16 +4,27 @@ Status: proposed plan, not a record of completed work.
 
 ## Frontend priority — 9 November 2026
 
-Native mobile is the first frontend delivery. Start with the [mobile shell](mobile-shell-story.md): four tabs, local fonts and a disabled budget introduction. Budget setup and backend integration follow in separate slices. The responsive web client is deferred. Bundling does not constitute a physical device or usability test.
+Native mobile is the first frontend delivery. The [mobile shell](mobile-shell-story.md) has been followed by [API-backed account selection](mobile-account-selection-story.md): Create budget is active and Continue opens manual setup. Editable allocation widgets, manual creation and a saved-plan overview are now implemented; see [manual creation](mobile-budget-creation-story.md). The [saved overview](mobile-saved-overview-story.md) now includes monthly totals, grouped tiles, budget selection and read-only pot details; the subsequent [source-snapshot spending slice](mobile-spending-story.md) implements automatic attribution, remaining spending, weekly/daily guidance and corrections. Monthly continuity and historical balances remain pending. Subsequent work includes saved-plan editing and initial AI generation, which will reuse the existing draft editor. The responsive web client is deferred. Bundling does not constitute a physical device or usability test.
 
 ## Delivery order
 
-| Stage | Stories | Intended outcome |
-| --- | --- | --- |
-| 1. Budget setup and data foundation | US-01, US-02, US-03, US-04, US-11, planning portion of US-05, US-10 | Select one account, configure typed virtual pots and salary allocations, offer optional automatic rollover and expose input problems. |
-| 2. Actual spending and monthly continuity | US-06, US-12 | Show remaining monthly/weekly spending and supplementary daily guidance; preserve history and apply rollover exactly once with transfer and duplicate handling. |
-| 3. Forecasting and warnings | US-07, US-08, forecast portion of US-05 | Explain a baseline forecast and identify daily shortfalls, including irregular bills. |
-| 4. Spending insights | US-09 | Explain category changes using defensible comparison periods. |
+The [confirmed auto-budget slice](mobile-auto-budget-story.md) adds default Groceries and Fun pots and explicit rules-based 50/30/20 allocation, with an automatic 85/5/10 fallback for bills above 50%. It fills only a draft and preserves the separate review/save flow. Full AI generation and saved-plan editing remain separate work.
+
+The [car-checklist slice](mobile-car-checklist-story.md) asks about car ownership during auto creation and reviews common missing costs before allocation. It uses detected/user-entered amounts and explicit monthly reserves, providing a deterministic baseline for later AI omission suggestions without inventing fees or due dates.
+
+The subsequent [on-demand bill-discovery slice](mobile-bill-suggestions-story.md) adds deterministic recurring/possible bill suggestions on the first Add bills tap in creation. It preserves edits, source uncertainty and saved merchant connections. The [live-budget helper](mobile-live-budget-story.md) then centralizes source reconciliation and classification: matched bills reduce Fixed expenses, other eligible debits reduce Spending, and known pending/unconfirmed commitments no longer blank an otherwise calculable guide. This partially advances US-04/05/06/10; full AI generation and dated payment scheduling remain pending.
+
+The [AI budget assistance slice](ai-budget-assistance.md) adds merchant-based spending guidance,
+a history-based Auto Budget draft and reviewable saved-plan adjustments. The documented
+classifier experiment is evaluated separately from live behaviour.
+
+| Stage                                     | Stories                                                                    | Intended outcome                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Budget setup and data foundation       | US-01, US-02, US-03, US-04, US-13, US-11, planning portion of US-05, US-10 | Select one account, configure typed virtual pots and salary allocations, offer optional automatic rollover and expose input problems.                           |
+| 2. Actual spending and monthly continuity | US-06, US-12                                                               | Show remaining monthly/weekly spending and supplementary daily guidance; preserve history and apply rollover exactly once with transfer and duplicate handling. |
+| 3. Forecasting and warnings               | US-07, US-08, forecast portion of US-05                                    | Explain a baseline forecast and identify daily shortfalls, including irregular bills.                                                                           |
+| Later optional extension                  | US-09                                                                      | Contextual spending explanations within the overview/pots; separate insight journeys are excluded from the active flow.                                         |
+| Post-creation prototype extension         | US-14                                                                      | Review an explicitly sample item-goal allocation proposal; real recommendation logic and persistence require separate decisions.                                |
 
 US-05 and US-10 span stages. Do not mark a story complete until all of its acceptance criteria pass. A Budget Health Score is deferred until its meaning, calculation and usefulness are validated.
 
@@ -49,3 +60,7 @@ The [domain model](../domain-model-notes.md), [Mermaid source](../domain-model.m
 ## Traceability and completion
 
 Use stable IDs in issues, tests and pull requests, for example `US-07 AC-2` and `NFR-06`. For each completed story, record the implementation link, tests run, unresolved limitations and any usability evidence. Changes to acceptance criteria should be documented as decisions, not silently rewritten to match the implementation.
+
+Read-only [monthly budget views](monthly-budget-views-story.md) are now implemented for US-06/US-10 and a partial US-12 slice. Persisted closed-month results, effective-dated plans and rollover execution remain separate future deliveries.
+
+The [Budget log refinement](budget-log-story.md) now limits monthly views to actual active months and replaces Previous/Next with a vertical native log. The imported source period remains independent from the activation period.

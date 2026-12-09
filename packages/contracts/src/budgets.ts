@@ -13,7 +13,65 @@ export const BudgetRowSchema = z.strictObject({
   label: NameSchema,
   amountOere: NonNegativeOereSchema,
   source: SourceSchema.optional(),
+  originalSuggestion: z
+    .strictObject({ label: NameSchema, amountOere: NonNegativeOereSchema })
+    .optional(),
+  adjustedByUser: z.boolean().optional(),
 });
+export const BillFrequencySchema = z.enum([
+  'MONTHLY',
+  'QUARTERLY',
+  'HALF_YEARLY',
+  'YEARLY',
+  'EVERY_TWO_YEARS',
+]);
+export type BillFrequency = z.infer<typeof BillFrequencySchema>;
+export const BillMatchSchema = z.strictObject({
+  merchantKeys: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
+});
+export const CarExpenseKindSchema = z.enum([
+  'VEHICLE_TAX',
+  'INSURANCE',
+  'FUEL',
+  'MAINTENANCE',
+  'TYRES',
+  'INSPECTION',
+]);
+export type CarExpenseKind = z.infer<typeof CarExpenseKindSchema>;
+export const CarExpenseSchema = z.strictObject({
+  kind: CarExpenseKindSchema,
+  basis: z.enum(['PAYMENT', 'MONTHLY_RESERVE']),
+});
+export const BillSubtypeSchema = z.enum([
+  'INSURANCE',
+  'SUBSCRIPTION',
+  'RENT',
+  'UTILITIES',
+  'TELECOM',
+  'OTHER_FIXED',
+]);
+export type BillSubtype = z.infer<typeof BillSubtypeSchema>;
+export const FixedExpenseRowSchema = BudgetRowSchema.extend({
+  subtype: BillSubtypeSchema.optional(),
+  carExpense: CarExpenseSchema.optional(),
+  suggestionConfidence: z.enum(['RECURRING', 'POSSIBLE']).optional(),
+  match: BillMatchSchema.optional(),
+  frequency: BillFrequencySchema.optional(),
+  originalSuggestion: z
+    .strictObject({
+      label: NameSchema,
+      amountOere: NonNegativeOereSchema.nullable(),
+      frequency: BillFrequencySchema.nullable().optional(),
+    })
+    .optional(),
+}).refine(
+  (row) =>
+    row.carExpense?.basis !== 'MONTHLY_RESERVE' || !row.frequency || row.frequency === 'MONTHLY',
+  {
+    message: 'A monthly car reserve must use Monthly frequency',
+    path: ['frequency'],
+  },
+);
 const widget = {
   id: IdSchema,
   name: NameSchema,
@@ -27,8 +85,17 @@ export const RolloverSchema = z.strictObject({
   targetPotId: IdSchema.nullable(),
 });
 export const PotSchema = z.discriminatedUnion('type', [
-  z.strictObject({ ...widget, type: z.literal('SPENDING'), rollover: RolloverSchema }),
-  z.strictObject({ ...widget, type: z.literal('FIXED_EXPENSE') }),
+  z.strictObject({
+    ...widget,
+    type: z.literal('SPENDING'),
+    purpose: z.enum(['GROCERIES', 'FUN']).optional(),
+    rollover: RolloverSchema,
+  }),
+  z.strictObject({
+    ...widget,
+    type: z.literal('FIXED_EXPENSE'),
+    rows: z.array(FixedExpenseRowSchema).max(1000),
+  }),
   z.strictObject({ ...widget, type: z.literal('SAVINGS') }),
 ]);
 export const BudgetPlanSchema = z
@@ -39,6 +106,7 @@ export const BudgetPlanSchema = z
   })
   .superRefine((plan, ctx) => {
     const ids = new Set<string>();
+    const purposes = new Set<string>();
     const check = (id: string, path: (string | number)[]) => {
       if (ids.has(id))
         ctx.addIssue({ code: 'custom', path, message: 'IDs must be unique within a budget' });
@@ -50,6 +118,15 @@ export const BudgetPlanSchema = z
       check(p.id, ['pots', i, 'id']);
       p.rows.forEach((r, j) => check(r.id, ['pots', i, 'rows', j, 'id']));
       if (p.type !== 'SPENDING') return;
+      if (p.purpose) {
+        if (purposes.has(p.purpose))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['pots', i, 'purpose'],
+            message: 'Each spending purpose may appear at most once in a budget',
+          });
+        purposes.add(p.purpose);
+      }
       const r = p.rollover,
         path = ['pots', i, 'rollover'];
       if (r.enabled && !r.destination)

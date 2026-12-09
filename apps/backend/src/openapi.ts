@@ -12,6 +12,15 @@ import {
   BudgetListSchema,
   ErrorSchema,
   createBudgetExample,
+  SpendingSummarySchema,
+  BudgetActivitySchema,
+  ClassifiedTransactionSchema,
+  CorrectTransactionSchema,
+  TransactionCorrectionSchema,
+  BillSuggestionsSchema,
+  DemoTimelineSchema,
+  DemoTimelineActionSchema,
+  SalarySuggestionSchema,
 } from '@budget-builder/contracts';
 import { calculatePlan } from '@budget-builder/budget-core';
 const schemas = {
@@ -24,6 +33,15 @@ const schemas = {
   Budget: BudgetSchema,
   BudgetList: BudgetListSchema,
   ApiError: ErrorSchema,
+  SpendingSummary: SpendingSummarySchema,
+  BudgetActivity: BudgetActivitySchema,
+  ClassifiedTransaction: ClassifiedTransactionSchema,
+  CorrectTransaction: CorrectTransactionSchema,
+  TransactionCorrection: TransactionCorrectionSchema,
+  DemoTimeline: DemoTimelineSchema,
+  DemoTimelineAction: DemoTimelineActionSchema,
+  BillSuggestions: BillSuggestionsSchema,
+  SalarySuggestion: SalarySuggestionSchema,
 };
 const ref = (name: string) => ({ $ref: '#/components/schemas/' + name });
 const response = (name: string, description: string) => ({
@@ -78,8 +96,111 @@ export const openapi = {
   },
   servers: [{ url: 'http://127.0.0.1:3001' }],
   paths: {
+    '/api/v1/budgets/{id}/spending': {
+      get: read('SpendingSummary', 'getSpendingSummary', [
+        id,
+        {
+          name: 'month',
+          in: 'query',
+          schema: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}$' },
+          description:
+            'Active budget month from Copenhagen creation month through the current calendar month; defaults to current month.',
+        },
+      ]),
+    },
+    '/api/v1/budgets/{id}/activity': {
+      get: read('BudgetActivity', 'getBudgetActivity', [
+        id,
+        {
+          name: 'range',
+          in: 'query',
+          schema: { type: 'string', enum: ['account'] },
+          description:
+            'Include all linked-account dates, newest first, with undated records last. Defaults to the selected month.',
+        },
+        {
+          name: 'review',
+          in: 'query',
+          schema: { type: 'string', enum: ['undated'] },
+          description: 'Separate undated-record review view.',
+        },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+        },
+        {
+          name: 'offset',
+          in: 'query',
+          schema: { type: 'integer', minimum: 0, maximum: 100000, default: 0 },
+        },
+        { name: 'potId', in: 'query', schema: { type: 'string' } },
+        { name: 'month', in: 'query', schema: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}$' } },
+        {
+          name: 'expectedSnapshotVersion',
+          in: 'query',
+          schema: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+        },
+      ]),
+    },
+    '/api/v1/budgets/{id}/transactions/{transactionId}': {
+      get: read('ClassifiedTransaction', 'getBudgetTransaction', [
+        id,
+        {
+          name: 'month',
+          in: 'query',
+          schema: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}$' },
+          description: 'Retain the selected monthly classification context.',
+        },
+        { ...id, name: 'transactionId' },
+      ]),
+    },
+    '/api/v1/budgets/{id}/transactions/{transactionId}/correction': {
+      put: {
+        operationId: 'correctBudgetTransaction',
+        parameters: [id, { ...id, name: 'transactionId' }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: ref('CorrectTransaction') } },
+        },
+        responses: {
+          '200': response(
+            'TransactionCorrection',
+            'Correction saved independently of the budget plan',
+          ),
+          ...errors,
+        },
+      },
+    },
+    '/api/v1/demo/timeline': {
+      get: read('DemoTimeline', 'getDemoTimeline'),
+      post: {
+        operationId: 'changeDemoTimeline',
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: ref('DemoTimelineAction') } },
+        },
+        responses: {
+          '200': response('DemoTimeline', 'Updated local synthetic timeline'),
+          ...errors,
+        },
+      },
+    },
     '/api/v1/me': { get: read('UserProfile', 'getCurrentUser') },
     '/api/v1/accounts': { get: read('AccountList', 'listAccounts') },
+    '/api/v1/accounts/{id}/salary-suggestion': {
+      get: {
+        summary: 'Suggest the latest main salary for an owned account',
+        parameters: [id],
+        responses: {
+          '200': response('SalarySuggestion', 'Editable salary suggestion or no eligible salary'),
+          ...errors,
+        },
+      },
+    },
+    '/api/v1/accounts/{id}/bill-suggestions': {
+      get: read('BillSuggestions', 'getBillSuggestions', [id]),
+    },
     '/api/v1/accounts/{id}/transactions': {
       get: read('TransactionPage', 'listTransactions', [id, ...pagination]),
     },
@@ -104,6 +225,11 @@ export const openapi = {
     },
     '/api/v1/budgets/{id}': {
       get: read('Budget', 'getBudget', [id]),
+      delete: {
+        operationId: 'deleteBudget',
+        parameters: [id],
+        responses: { '204': { description: 'Budget absent for the current owner' }, ...errors },
+      },
       put: {
         operationId: 'replaceBudgetPlan',
         parameters: [id],

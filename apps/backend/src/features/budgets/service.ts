@@ -10,6 +10,7 @@ export class BudgetService {
     private readonly accounts: AccountService,
     private readonly clock: () => Date = () => new Date(),
     private readonly id: () => string = randomUUID,
+    private readonly removeMemoryCorrections?: (ownerId: string, budgetId: string) => void,
   ) {}
   private view(record: StoredBudget): Budget {
     const { ownerId: _ownerId, ...publicRecord } = record;
@@ -32,6 +33,9 @@ export class BudgetService {
   }
   async get(ownerId: string, id: string) {
     return this.view(await this.owned(ownerId, id));
+  }
+  async delete(ownerId: string, id: string) {
+    if (await this.repository.delete(ownerId, id)) this.removeMemoryCorrections?.(ownerId, id);
   }
   async create(ownerId: string, accountId: string, plan: BudgetPlan) {
     await this.accounts.snapshot(ownerId, accountId);

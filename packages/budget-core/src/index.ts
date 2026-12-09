@@ -1,2 +1,10 @@
 export * from './normalization/index.js';
 export * from './allocations/index.js';
+export * from './live-budget/index.js';
+export * from './bills/index.js';
+export * from './salary/index.js';
+export { analyzeSpendingHistory, spendingHistory, historyMonths } from './live-budget/history.js';
+export { scheduledCashOutlook } from './live-budget/cash-outlook.js';
+export { merchantPredictor } from './live-budget/merchant-model.js';
+export type { MerchantPredictor } from './live-budget/merchant.js';
+export * from './bills/model.js';

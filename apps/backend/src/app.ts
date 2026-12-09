@@ -1,3 +1,5 @@
+import { DemoTimelineActionSchema } from '@budget-builder/contracts';
+import type { createDemoTimeline } from './infrastructure/banking/demo-timeline.js';
 import express from 'express';
 import { UserService } from './features/users/service.js';
 import { userRoutes } from './features/users/routes.js';
@@ -13,12 +15,23 @@ import type { BankDataProvider } from './infrastructure/banking/bank-data-provid
 import type { BudgetRepository } from './features/budgets/repository.js';
 import type { IdentityProvider } from './infrastructure/identity/demo-identity.js';
 import { errorHandler } from './shared/error-handler.js';
+import {
+  MemoryCorrectionRepository,
+  type CorrectionRepository,
+} from './features/spending/repository.js';
+import { SpendingService } from './features/spending/service.js';
+import { MemoryBudgetRepository } from './features/budgets/memory-repository.js';
+import { spendingRoutes } from './features/spending/routes.js';
 export interface AppDependencies {
   bank: BankDataProvider;
   budgets: BudgetRepository;
   identity: IdentityProvider;
+  timeline?: ReturnType<typeof createDemoTimeline>;
   clock?: () => Date;
   id?: () => string;
+  corrections?: CorrectionRepository;
+  predictBill?: AccountService['predictBill'];
+  merchantRelease?: NonNullable<AccountService['merchantRelease']>;
 }
 export function createApp(dependencies: AppDependencies) {
   const app = express();
@@ -30,12 +43,42 @@ export function createApp(dependencies: AppDependencies) {
   });
   app.use('/health', healthRouter);
   app.use(express.json({ limit: '1mb' }));
-  const accounts = new AccountService(dependencies.bank),
+  const demo = express.Router();
+  const timeline = dependencies.timeline;
+  if (timeline) {
+    demo.get('/demo/timeline', (_req, res) => res.json(timeline.state()));
+    demo.post('/demo/timeline', (req, res) => {
+      const input = DemoTimelineActionSchema.safeParse(req.body);
+      if (!input.success) {
+        res
+          .status(400)
+          .json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid demo action.' } });
+        return;
+      }
+      timeline.change(input.data.action);
+      res.json(timeline.state());
+    });
+  }
+  const corrections =
+    dependencies.corrections ??
+    new MemoryCorrectionRepository((ownerId, budgetId) =>
+      dependencies.budgets instanceof MemoryBudgetRepository
+        ? dependencies.budgets.currentRevision(ownerId, budgetId)
+        : null,
+    );
+  const accounts = new AccountService(
+      dependencies.bank,
+      dependencies.merchantRelease,
+      dependencies.predictBill,
+    ),
     budgets = new BudgetService(
       dependencies.budgets,
       accounts,
       dependencies.clock,
       dependencies.id,
+      corrections instanceof MemoryCorrectionRepository
+        ? (ownerId, id) => corrections.removeBudget(ownerId, id)
+        : undefined,
     );
   app.use(
     '/api/v1',
@@ -50,11 +93,13 @@ export function createApp(dependencies: AppDependencies) {
       res.locals.userId = identity.userId;
       next();
     },
+    demo,
     userRoutes(new UserService(dependencies.bank)),
     accountRoutes(accounts),
     transactionsRoutes(accounts),
     paymentsRoutes(accounts),
     budgetRoutes(budgets),
+    spendingRoutes(new SpendingService(budgets, accounts, corrections, dependencies.clock)),
   );
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });

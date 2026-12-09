@@ -58,6 +58,12 @@ export class PostgresBudgetRepository implements BudgetRepository {
       throw error;
     }
   }
+  async delete(ownerId: string, id: string) {
+    const rows = await this.run(
+      sql`delete from budgets where id = ${id} and owner_id = ${ownerId} returning id`,
+    );
+    return rows.length > 0;
+  }
   async update(
     ownerId: string,
     id: string,

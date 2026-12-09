@@ -73,6 +73,13 @@ test('FX conversion, original amounts, cancelled payments and unknown direction 
             originalAmount: { value: 13, currency: 'EUR' },
             status: 'BOOKED',
           },
+          {
+            id: 'released',
+            bookedOn: '2026-09-02',
+            direction: 'debit',
+            amount: { value: 100, currency: 'DKK' },
+            status: 'RELEASED',
+          },
         ],
       },
       payments: {
@@ -98,6 +105,7 @@ test('FX conversion, original amounts, cancelled payments and unknown direction 
   assert.equal(out.transactions[1]!.direction, 'UNKNOWN');
   assert.ok(out.transactions[1]!.issues.some((i) => i.code === 'FUTURE_DATE'));
   assert.deepEqual(out.transactions[2]!.original, { amount: '13', currency: 'EUR' });
+  assert.equal(out.transactions[3]!.status, 'CANCELLED');
   assert.equal(out.payments[0]!.status, 'CANCELLED');
   assert.equal(out.payments[0]!.direction, 'UNKNOWN');
   assert.equal(out.payments[0]!.recurring, false);
@@ -135,4 +143,77 @@ test('reordering source records does not change generated IDs', () => {
       .transactions.map((t) => t.id)
       .sort();
   assert.deepEqual(norm([first, second]), norm([second, first]));
+});
+
+test('US-10: pending authorisation dates are explicit and never become booking dates', () => {
+  const base = {
+    direction: 'DEBIT',
+    amount: { value: -100, currency: 'DKK' },
+    authorisedOn: '2026-08-27T23:14:03Z',
+  };
+  const out = normalizeDataset(
+    {
+      account,
+      meta: {},
+      transactions: {
+        items: [
+          { ...base, id: 'pending', status: 'PENDING' },
+          { ...base, id: 'booked', status: 'BOOKED' },
+          { ...base, id: 'dated', status: 'PENDING', bookedOn: '2026-08-25' },
+          { ...base, id: 'invalid', status: 'PENDING', authorisedOn: 'invalid' },
+        ],
+      },
+    },
+    'demo-user',
+    new Date('2026-09-03T12:00:00Z'),
+  );
+  assert.equal(out.transactions[0]!.date, '2026-08-28');
+  assert.equal(out.transactions[0]!.dateBasis, 'AUTHORISED_ON');
+  assert.equal(out.transactions[1]!.date, null);
+  assert.equal(out.transactions[2]!.dateBasis, 'BOOKED_ON');
+  assert.equal(out.transactions[3]!.date, null);
+});
+
+test('US-04: normalisation preserves only four-digit merchant codes for classification', () => {
+  const values = ['1001', 1002, 'invalid', null];
+  const result = normalizeDataset(
+    {
+      account,
+      transactions: { items: values.map((mcc, index) => ({ id: `mcc-${index}`, mcc })) },
+    },
+    'demo-user',
+    new Date('2026-09-03T12:00:00Z'),
+  );
+  assert.deepEqual(
+    result.transactions.map(({ mcc }) => mcc),
+    ['1001', '1002', undefined, undefined],
+  );
+});
+
+test('US-10: unsupported FX quotes preserve original amounts without fabricating DKK values', () => {
+  const quotes = ['0', '-7.45', '7.123456789', '9999999999999999'];
+  const result = normalizeDataset(
+    {
+      account,
+      transactions: {
+        items: quotes.map((fxRate, index) => ({
+          id: `fx-${index}`,
+          bookedOn: '2026-09-01',
+          status: 'BOOKED',
+          direction: 'DEBIT',
+          amount: { value: '12,99', currency: 'EUR' },
+          fxRate,
+        })),
+      },
+    },
+    'demo-user',
+    new Date('2026-09-03T12:00:00Z'),
+  );
+
+  assert.equal(result.transactions.length, quotes.length);
+  for (const transaction of result.transactions) {
+    assert.equal(transaction.amountOere, null);
+    assert.deepEqual(transaction.original, { amount: '12.99', currency: 'EUR' });
+    assert.ok(!transaction.issues.some((issue) => issue.code === 'FX_RATE_ASSUMED_QUOTE'));
+  }
 });

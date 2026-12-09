@@ -251,16 +251,26 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
       );
     const booked = date(raw.bookedOn),
       fallback = date(raw.valueDate),
-      d = booked ?? fallback;
-    const dateBasis = booked ? 'BOOKED_ON' : fallback ? 'VALUE_DATE' : 'UNKNOWN';
+      pending = ['PENDING', 'RESERVED'].includes(text(raw.status)?.toUpperCase() ?? ''),
+      authorised = pending ? date(raw.authorisedOn) : null,
+      d = booked ?? fallback ?? authorised;
+    const dateBasis = booked
+      ? 'BOOKED_ON'
+      : fallback
+        ? 'VALUE_DATE'
+        : authorised
+          ? 'AUTHORISED_ON'
+          : 'UNKNOWN';
     if (!booked)
       issues.push(
         issue(
-          fallback ? 'DATE_FALLBACK' : 'UNKNOWN_DATE',
+          fallback || authorised ? 'DATE_FALLBACK' : 'UNKNOWN_DATE',
           'bookedOn',
           fallback
             ? 'Using value date because booking date is unavailable.'
-            : 'Transaction date is unknown.',
+            : authorised
+              ? 'Using authorisation date for a pending commitment; booking date is unknown.'
+              : 'Transaction date is unknown.',
         ),
       );
     if (d && d > cutoff)
@@ -270,7 +280,9 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
         ? 'BOOKED'
         : ['PENDING', 'RESERVED'].includes(rawStatus ?? '')
           ? 'PENDING'
-          : 'UNKNOWN';
+          : ['CAN', 'CANCELLED', 'CANCELED', 'RELEASED', 'REVERSED'].includes(rawStatus ?? '')
+            ? 'CANCELLED'
+            : 'UNKNOWN';
     if (status === 'UNKNOWN')
       issues.push(issue('UNKNOWN_STATUS', 'status', 'Transaction status is unknown.'));
     const dir = direction(raw.direction, issues);
@@ -287,6 +299,8 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
           'Explicit direction takes precedence over the source sign.',
         ),
       );
+    const rawMcc = typeof raw.mcc === 'number' ? String(raw.mcc) : text(raw.mcc);
+    const mcc = rawMcc && /^\d{4}$/.test(rawMcc) ? rawMcc : undefined;
     return TransactionSchema.parse({
       id,
       sourceId,
@@ -301,6 +315,16 @@ export function normalizeDataset(input: unknown, ownerId: string, asOf: Date): N
         text(raw.originalTransactionText) ??
         'Unlabelled transaction',
       counterparty: text(raw.counterpartyName),
+      ...(mcc ? { mcc } : {}),
+      transferEvidence:
+        text(raw.channel)?.toUpperCase() === 'INTERNAL_TRANSFER'
+          ? 'EXPLICIT_INTERNAL_TRANSFER'
+          : text(raw.ownAccount) &&
+              text(raw.counterpartyAccount) &&
+              text(raw.ownAccount)!.replace(/\s/g, '') ===
+                text(raw.counterpartyAccount)!.replace(/\s/g, '')
+            ? 'SAME_ACCOUNT'
+            : null,
       issues,
     });
   });

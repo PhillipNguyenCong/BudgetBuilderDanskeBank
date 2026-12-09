@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  verify:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: Build, types and contracts
+            commands: |
+              npm run format:check
+              npm run typecheck
+              npm run check:contracts
+              EXPO_OFFLINE=1 npm run check:mobile
+          - check: Backend and shared coverage
+            report: coverage/node/lcov.info
+            commands: npm run test:coverage
+          - check: Mobile coverage
+            report: apps/mobile/coverage
+            commands: |
+              npm run build
+              npm run test:mobile:coverage
+          - check: Mobile API integration
+            commands: npm run test:mobile:api
+          - check: iOS and Android bundles
+            commands: |
+              npm run build
+              npm run bundle:mobile:ios
+              npm run bundle:mobile:android
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run checks
+        shell: bash
+        run: ${{ matrix.commands }}
+      - name: Upload coverage report
+        if: ${{ !cancelled() && matrix.report != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ${{ matrix.check }}
+          path: ${{ matrix.report }}
+          if-no-files-found: warn
+          retention-days: 14

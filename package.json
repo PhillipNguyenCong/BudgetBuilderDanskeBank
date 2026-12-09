@@ -11,9 +11,12 @@
     "node": "^22.13.0 || ^24.3.0"
   },
   "scripts": {
+    "evaluate:bills": "node --import tsx scripts/evaluate-bill-model.mts",
+    "evaluate:merchants": "node --import tsx scripts/evaluate-merchant-model.mts",
     "dev:backend": "npm run dev --workspace @budget-builder/backend",
     "test": "npm run build && node scripts/test.mjs",
-    "typecheck": "npm run build && npm run typecheck --workspaces",
+    "test:coverage": "npm run build && node scripts/test.mjs --coverage",
+    "typecheck": "npm run build && npm run typecheck --workspaces && tsc --project scripts/tsconfig.json",
     "build": "npm run build --workspace @budget-builder/contracts && npm run build --workspace @budget-builder/budget-core && npm run build --workspace @budget-builder/backend",
     "check:db": "npm run check:db --workspace @budget-builder/backend",
     "docs:api": "npm run build && node apps/backend/dist/openapi.js",
@@ -21,15 +24,19 @@
     "migrations:apply": "node --env-file-if-exists=apps/backend/.env --import tsx apps/backend/scripts/migrate.ts",
     "check:contracts": "npm run build && node apps/backend/dist/openapi.js --check",
     "format:check": "prettier --check \"apps/backend/**/*.ts\" \"packages/*/src/**/*.ts\" \"database/drizzle.config.ts\" \"scripts/*.mjs\" \"apps/mobile/src/**/*.{ts,tsx}\"",
-    "dev:mobile": "npm run start --workspace @budget-builder/mobile",
+    "dev:mobile": "npm run build --workspace @budget-builder/contracts && npm run build --workspace @budget-builder/budget-core && npm run start --workspace @budget-builder/mobile",
     "test:mobile": "npm run test --workspace @budget-builder/mobile",
+    "test:mobile:coverage": "npm run test --workspace @budget-builder/mobile -- --coverage",
+    "test:mobile:api": "npm run build && node --import tsx --test scripts/mobile-creation.test.mjs",
     "typecheck:mobile": "npm run typecheck --workspace @budget-builder/mobile",
     "bundle:mobile:ios": "npm run bundle:ios --workspace @budget-builder/mobile",
     "bundle:mobile:android": "npm run bundle:android --workspace @budget-builder/mobile",
-    "check:mobile": "npm run check --workspace @budget-builder/mobile"
+    "check:mobile": "npm run check --workspace @budget-builder/mobile",
+    "dev:backend:lan": "HOST=0.0.0.0 npm run dev:backend"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
+    "@types/node": "^26.6.11",
     "prettier": "^3.9.10",
     "react": "19.3.0",
     "react-dom": "19.3.0",

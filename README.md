@@ -44,13 +44,24 @@ docs/                  # Personas, requirements, stories and delivery plan
 
 Neon is the PostgreSQL database provider. Both clients use the backend API; only the backend accesses Neon and runs authoritative calculations. The native mobile shell is the first frontend delivery. Responsive web implementation is deferred.
 
-Current status: the backend foundation implements normalized account/transaction/payment reads and budget create/edit APIs. Shared contracts and budget-core are initialized. Local development/tests default to memory with a cached synthetic JSON provider; a PostgreSQL budget adapter and generated migration are available by explicit opt-in. No migration was applied, bank dataset uploaded or deployment performed. The native mobile shell provides four tabs and a disabled budget introduction; web remains a scaffold. See [backend commands](apps/backend/README.md), [OpenAPI](docs/openapi.json) and [foundation acceptance criteria](docs/backend-foundation-story.md).
+Current status: the backend foundation implements normalized account/transaction/payment reads, budget create/edit APIs and a centralized live-budget snapshot calculation. Shared contracts and budget-core are initialized. Local development/tests default to memory with a cached synthetic JSON provider; a PostgreSQL budget adapter and generated migration are available by explicit opt-in. No migration was applied, bank dataset uploaded or deployment performed. The native mobile shell provides four tabs, account selection, manual budget creation and a saved-plan overview; web remains a scaffold. See [backend commands](apps/backend/README.md), [OpenAPI](docs/openapi.json) and [foundation acceptance criteria](docs/backend-foundation-story.md).
 
 ## Working with the documentation
 
 Keep requirement and story IDs stable. Update acceptance criteria when a decision changes and link implementation work and tests to the relevant IDs. Record assumptions separately from observed results. Completed unit tests alone do not demonstrate forecast accuracy or usability.
 
-This is a fresh repository. The previous bachelor-project repository is not an implementation template or source of current requirements. The agreed directory structure is recorded above. The architectural direction is recorded in Architecture.md. Agent working rules are recorded in AGENTS.md. Forecasting, AI algorithms, transaction assignment, monthly history/rollover execution and the interactive budget flow remain subsequent work.
+This is a fresh repository. The previous bachelor-project repository is not an implementation template or source of current requirements. The agreed directory structure is recorded above. The architectural direction is recorded in Architecture.md. Agent working rules are recorded in AGENTS.md. Forecasting, AI algorithms, saved-plan editing and persisted closed-month history/rollover execution remain subsequent work. Rules-based transaction attribution and snapshot spending guidance are now implemented.
+
+## Continuous integration
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` using Node 24 and the npm lockfile. It checks formatting, TypeScript, backend/shared builds, OpenAPI drift, Expo dependency compatibility, backend/shared and mobile tests, synthetic mobile API integration, and iOS and Android bundle exports. The Expo check uses the installed SDK's bundled compatibility table so changes to Expo's online recommendations do not change the result for a fixed lockfile. CI uses no database credentials or deployment tokens.
+
+The coverage jobs support NFR-07 and enforce a 100% target. The current suites fall short, so both jobs fail until the missing behaviour is tested. Coverage reports remain available as Actions artifacts when the thresholds fail.
+
+| Local command | Coverage enforced |
+| --- | --- |
+| `npm run test:coverage` | 100% line, branch and function coverage in backend, contracts and budget-core runtime sources. The gate also fails if Node omits an entire runtime source file. |
+| `npm run test:mobile:coverage` | 100% statement, branch, line and function coverage across mobile sources, including untested files. Run `npm run build` first on a fresh checkout. |
 
 ## Run the mobile app
 
@@ -61,6 +72,26 @@ npm ci
 npm run dev:mobile
 ```
 
-Open the QR code in Expo Go on your iPhone, using the same local network. No backend is started or needed. See [mobile setup and verification](apps/mobile/README.md) and [shell acceptance criteria](docs/mobile-shell-story.md).
+Open the QR code in Expo Go on your iPhone, using the same local network. Metro does not start the backend. The offline sample preview needs no backend; creation and spending/activity require the local backend. See [mobile setup and verification](apps/mobile/README.md) and [shell acceptance criteria](docs/mobile-shell-story.md).
 
 The backend now exposes the current demo profile at `GET /api/v1/me`, sharing its source with owner-scoped account, transaction and payment reads. Configure the approved local file through ignored backend settings; no user database or login is introduced. See [demo-user delivery](docs/demo-user-story.md).
+
+Mobile Create budget now follows account selection → widget entry → Create budget → saved-plan overview. The latest eligible main salary is prefilled and editable; spending and savings start blank. The first Add bills tap discovers editable recurring bills from the selected account; clearer patterns fill an untouched bill editor and possible bills need explicit review. Suggestions are cached in the draft, preserve manual edits and never save automatically. Savings changes require explicit input/review, and optional rollover preferences are saved without executing month-end movements. Saved budgets are loaded when returning to Budget. Full AI budget generation remains deferred. See [on-demand bill discovery](docs/mobile-bill-suggestions-story.md).
+
+New budgets have Income, Fixed expenses, Groceries, Fun budget and Savings widgets. **Create Auto Budget** asks about car ownership, offers car-cost review for owners, and fills the editable draft using 50/30/20, or 85/5/10 when bills exceed 50% of take-home income. Actual bills stay unchanged and groceries receives the remaining needs allowance. Bills above 85%, incomplete data or discovery failure leave the draft unchanged. Saving still requires the separate review/Create budget action. See [auto-budget criteria](docs/mobile-auto-budget-story.md).
+
+Auto creation asks whether the customer has a car. Yes opens four optional cost rows after bill discovery: insurance, vehicle tax, syn and tyre changes. Service sits under Other car costs. Existing costs are prefilled and unknown new costs can stay blank. Fuel and pay-as-you-go charging belong in Spending. See [car-checklist criteria](docs/mobile-car-checklist-story.md).
+
+The editor shows live “left to allocate” guidance based on entered amounts. Manual edits never silently redistribute income; the confirmed auto-budget action is explicit. See [allocation guidance](docs/mobile-allocation-guidance-story.md).
+
+The offline **Preview sample widgets** entry remains available. For physical phones, use the opt-in LAN setup in [mobile instructions](apps/mobile/README.md). See [manual creation criteria and verification](docs/mobile-budget-creation-story.md). Default memory storage loses saved budgets on backend restart; no shared database migration or deployment is part of this delivery.
+
+The saved Budget screen now leads with spending remaining this month, next-seven-days and daily guidance using the linked account’s source-date snapshot. Transactions appear automatically, with explainable attribution, uncertainty states and optional persisted corrections. Matched bills reduce Fixed expenses; other eligible debits reduce Spending. Known pending and unconfirmed debits reduce the relevant remainder immediately and remain labelled separately from booked spending. Spending/Fixed expenses pots open native Budget-stack details and activity without losing the bank header or tab bar. The supplied source ends on 3 September 2026; budgets start in their actual Copenhagen creation month, and later months without source data remain explicitly provisional; this is a demonstration snapshot with zero configured opening carry-in. Forecasts, accumulated balances, persisted closed-month results and rollover execution remain unavailable. See the [live-budget criteria](docs/mobile-live-budget-story.md), [spending delivery](docs/mobile-spending-story.md) and [earlier saved-plan slice](docs/mobile-saved-overview-story.md).
+
+The mobile frontend uses focused account-selection, creation, editor, overview, preview and shared-budget features. See the [mobile structure](apps/mobile/README.md#structure) and [maintenance verification](docs/mobile-feature-refactor-story.md).
+
+Salary prefill and compact bill defaults are documented in [editor setup refinement](docs/mobile-setup-refinement-story.md). Salary discovery uses explicit booked salary credits, never all account credits or the account balance.
+
+The Budget overview now opens a vertical Budget log of active months, newest first. Pending movements stay in their dated month; undated items have a separate review view. Only the creation month through the current calendar month is selectable. Reconstructed historical summaries explicitly use the current plan and retain month context in details/activity. This is not month closure or frozen historical accounting. See [monthly overview criteria](docs/monthly-budget-views-story.md).
+
+The [Budget log decision](docs/budget-log-story.md) replaces the earlier source-history slider: importing July/August records does not create budget history before the budget existed. A budget created in November starts its log in November, even when the demonstration source ends in September.
