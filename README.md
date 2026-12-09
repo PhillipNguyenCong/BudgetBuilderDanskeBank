@@ -2,6 +2,57 @@
 
 A bachelor-project prototype exploring how customers can create and adjust separate budgets, understand spending changes and anticipate cash-flow shortfalls. Budget intelligence appears through forecasts, warnings and short explanations rather than a chatbot.
 
+## Run the demo in VS Code
+
+Use Node 24.3 or later. Open `BudgetBuilderDanskeBank` in VS Code and boot the iOS Simulator with Expo Go installed.
+
+**Terminal 1 — backend**
+
+```sh
+cd "$HOME/Documents/BudgetBuilderDanskeBank"
+npm ci
+npm run build
+PORT=3002 BUDGET_STORAGE=memory BANK_DATA_FILE="$HOME/Documents/Danske Bank Project/BudgetBuilderDanskeBank/apps/backend/.env.demo-data.json" npm run dev:backend
+```
+
+**Terminal 2 — app**
+
+```sh
+cd "$HOME/Documents/BudgetBuilderDanskeBank"
+EXPO_PUBLIC_API_URL=http://127.0.0.1:3002 npm run dev:mobile
+```
+
+Keep both terminals running. Press **i** in Terminal 2 to open the simulator. If Expo asks to use another Metro port, press **Enter**.
+
+- **Budget log** shows Hverdagskonto's five past months.
+- **New budget → NemKonto → Continue** opens a new budget.
+
+### Run on an iPhone using Personal Hotspot
+
+On your iPhone, turn on **Settings → Personal Hotspot → Allow Others to Join**. On your Mac, select your iPhone from the Wi-Fi menu. Install Expo Go on the iPhone. [Apple hotspot setup](https://support.apple.com/en-ie/guide/mac-help/mchl7403f0ee/27/mac/27).
+
+Stop the previous demo commands with **Ctrl+C**. If this is your first run, run `npm ci` and `npm run build` first.
+
+**Terminal 1 — backend**
+
+```sh
+cd "$HOME/Documents/BudgetBuilderDanskeBank"
+PORT=3002 BUDGET_STORAGE=memory BANK_DATA_FILE="$HOME/Documents/Danske Bank Project/BudgetBuilderDanskeBank/apps/backend/.env.demo-data.json" npm run dev:backend:lan
+```
+
+**Terminal 2 — app**
+
+```sh
+cd "$HOME/Documents/BudgetBuilderDanskeBank"
+MAC_IP=$(ipconfig getifaddr en0) &&
+  echo "Backend health: http://$MAC_IP:3002/health" &&
+  EXPO_PUBLIC_API_URL="http://$MAC_IP:3002" npm run dev:mobile
+```
+
+Scan the QR code with the iPhone Camera and open it in Expo Go. Allow **Local Network** access when prompted. Use the same Expo account in the CLI and Expo Go. [Expo device setup](https://docs.expo.dev/get-started/start-developing/).
+
+If the app cannot reach the backend, open the printed health URL in Safari on the iPhone. If Safari cannot reach it either, try connecting both devices to the same Wi-Fi network.
+
 ## Project documentation
 
 - [Agent instructions](AGENTS.md): working rules, architecture boundaries, verification and safe data handling.
@@ -63,16 +114,7 @@ The coverage jobs support NFR-07 by running the test suites and publishing cover
 | `npm run test:coverage` | Line, branch and function coverage in backend, contracts and budget-core runtime sources. The runner lists any runtime source files omitted from the Node coverage report. |
 | `npm run test:mobile:coverage` | Statement, branch, line and function coverage across mobile sources, including untested files. Run `npm run build` first on a fresh checkout. |
 
-## Run the mobile app
-
-Use Node 24 LTS (at least 24.3; `.nvmrc` selects 24) and npm. From this repository root:
-
-```sh
-npm ci
-npm run dev:mobile
-```
-
-Open the QR code in Expo Go on your iPhone, using the same local network. Metro does not start the backend. The offline sample preview needs no backend; creation and spending/activity require the local backend. See [mobile setup and verification](apps/mobile/README.md) and [shell acceptance criteria](docs/mobile-shell-story.md).
+## Implemented mobile flows
 
 The backend now exposes the current demo profile at `GET /api/v1/me`, sharing its source with owner-scoped account, transaction and payment reads. Configure the approved local file through ignored backend settings; no user database or login is introduced. See [demo-user delivery](docs/demo-user-story.md).
 
