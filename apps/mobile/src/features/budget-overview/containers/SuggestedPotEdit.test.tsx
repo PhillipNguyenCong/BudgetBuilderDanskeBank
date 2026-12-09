@@ -94,3 +94,33 @@ it.each([
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(onSaved).toHaveBeenCalledTimes(1);
 });
+
+it('rejects an adjustment when the latest plan has insufficient unallocated income', async () => {
+  const budget = savedBudget();
+  jest.mocked(getBudget).mockResolvedValue({
+    ...budget,
+    totals: { ...budget.totals, unallocatedOere: 4999 },
+  });
+
+  await review(budget);
+  expect(await screen.findByText(/This adjustment is no longer available/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  expect(updateBudget).not.toHaveBeenCalled();
+});
+
+it('keeps the review open for a retry when a save fails with a known outcome', async () => {
+  const budget = savedBudget();
+  jest.mocked(getBudget).mockResolvedValue(budget);
+  jest
+    .mocked(updateBudget)
+    .mockRejectedValueOnce(new ApiError('REJECTED', 'The plan could not be saved.', 422))
+    .mockResolvedValueOnce(budget);
+
+  const onSaved = await review(budget);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('The plan could not be saved.')).toBeVisible();
+  expect(onSaved).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+  expect(onSaved).toHaveBeenCalledTimes(1);
+  expect(updateBudget).toHaveBeenCalledTimes(2);
+});
