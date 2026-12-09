@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ['**']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
               npm run format:check
               npm run typecheck
               npm run check:contracts
-              npm run check:mobile
+              EXPO_OFFLINE=1 npm run check:mobile
           - check: Backend and shared coverage
             report: coverage/node/lcov.info
             commands: npm run test:coverage

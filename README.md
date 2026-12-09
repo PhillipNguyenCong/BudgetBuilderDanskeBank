@@ -54,7 +54,7 @@ This is a fresh repository. The previous bachelor-project repository is not an i
 
 ## Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests using Node 24 and the npm lockfile. It checks formatting, TypeScript, backend/shared builds, OpenAPI drift, Expo dependency compatibility, backend/shared and mobile tests, synthetic mobile API integration, and iOS and Android bundle exports. It uses no database credentials or deployment tokens.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` using Node 24 and the npm lockfile. It checks formatting, TypeScript, backend/shared builds, OpenAPI drift, Expo dependency compatibility, backend/shared and mobile tests, synthetic mobile API integration, and iOS and Android bundle exports. The Expo check uses the installed SDK's bundled compatibility table so changes to Expo's online recommendations do not change the result for a fixed lockfile. CI uses no database credentials or deployment tokens.
 
 The coverage jobs support NFR-07 and enforce a 100% target. The current suites fall short, so both jobs fail until the missing behaviour is tested. Coverage reports remain available as Actions artifacts when the thresholds fail.
 
