@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk, WidgetIcon, widgetColor } from '../../budget-shared';
-import { compactWeeklyGuide, dailyGuide, plannedSpendingGuide, weeklyGuide } from './spendingGuide';
+import { plannedSpendingAmount, type SpendingPeriod } from './spendingGuide';
 import { isHistorical } from './budgetMonth';
 import { spendingShareLeft } from './spendingShare';
 
@@ -11,11 +11,13 @@ export function AllocationDashboard({
   budget,
   summary,
   hasActivity,
+  period,
   onOpenPot,
 }: {
   budget: Budget;
   summary: SpendingSummary | undefined;
   hasActivity: boolean;
+  period: SpendingPeriod;
   onOpenPot: ((budgetId: string, potId: string) => void) | undefined;
 }) {
   const { fontScale, width } = useWindowDimensions();
@@ -49,37 +51,24 @@ export function AllocationDashboard({
             : undefined;
           const fraction = numbers && !historical ? spendingShareLeft(numbers) : null;
           const palette = widgetColor('SPENDING', purpose);
-          const daily = purpose === 'GROCERIES';
           const allocation = amount === undefined ? 'Amount unavailable' : formatDkk(amount);
           const value = numbers
             ? numbers.overspentOere > 0
               ? `${formatDkk(numbers.overspentOere)} over allowance`
-              : `${formatDkk(numbers.remainingOere)} ${purpose && !historical ? 'left this month' : 'left'}`
+              : `${formatDkk(numbers.remainingOere)} ${historical ? 'left' : 'left this month'}`
             : amount === undefined
               ? allocation
               : `${allocation} planned per month`;
-          const planned =
-            summary && !historical && !numbers && amount !== undefined
-              ? plannedSpendingGuide(amount, summary.month, daily)
+          const showPeriodPlan = summary && !historical && amount !== undefined;
+          const headline = showPeriodPlan
+            ? `${plannedSpendingAmount(amount, summary.month, period)} per ${period === 'Daily' ? 'day' : period === 'Weekly' ? 'week' : 'month'}`
+            : value;
+          const supporting =
+            showPeriodPlan && (numbers || period !== 'Monthly') ? value : undefined;
+          const used =
+            numbers && !historical
+              ? `${formatDkk(numbers.recordedSpendingOere)} spent this month`
               : undefined;
-          const period =
-            summary && !historical && numbers && summary.daysRemaining > 1
-              ? daily
-                ? dailyGuide(numbers.dailyGuideDkk)
-                : weeklyGuide(numbers.weeklyGuideDkk, summary.daysRemaining)
-              : planned?.text;
-          const guideFirst = purpose !== undefined && period !== undefined;
-          const headline = guideFirst ? period : value;
-          const displayHeadline =
-            guideFirst && !daily && summary && !historical && numbers && summary.daysRemaining > 1
-              ? compactWeeklyGuide(numbers.weeklyGuideDkk, summary.daysRemaining)
-              : headline;
-          const planLabel = guideFirst ? planned?.label : undefined;
-          const supporting = guideFirst
-            ? value
-            : planned
-              ? `${planned.label} · ${planned.text}`
-              : period;
           const provisional = numbers?.limitations.length ? 'Provisional' : undefined;
           return (
             <Pressable
@@ -88,9 +77,9 @@ export function AllocationDashboard({
               accessibilityLabel={`View ${name} details`}
               accessibilityValue={{
                 text: [
-                  planLabel,
                   headline,
                   supporting,
+                  used,
                   provisional,
                   fraction !== null && `${Math.round(fraction * 100)}% of monthly allowance left`,
                 ]
@@ -111,11 +100,11 @@ export function AllocationDashboard({
               <WidgetIcon type="SPENDING" purpose={purpose} />
               <View style={styles.spendingContent}>
                 <AppText variant="label">{name}</AppText>
-                {planLabel ? <AppText variant="small">{planLabel}</AppText> : null}
                 <AppText variant={historical ? 'body' : 'heading'} style={styles.value}>
-                  {displayHeadline}
+                  {headline}
                 </AppText>
                 {supporting ? <AppText variant="small">{supporting}</AppText> : null}
+                {used ? <AppText variant="small">{used}</AppText> : null}
                 {provisional ? <AppText variant="small">{provisional}</AppText> : null}
                 {fraction !== null ? (
                   <View

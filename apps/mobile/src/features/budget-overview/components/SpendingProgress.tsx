@@ -1,11 +1,11 @@
-import { monthlySpendingPace, plannedDailyDkk } from '@budget-builder/budget-core/allocations';
+import { monthlySpendingPace } from '@budget-builder/budget-core/allocations';
 import type { SpendingSummary } from '@budget-builder/contracts';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk } from '../../budget-shared';
-import { formatGuideDkk } from './spendingGuide';
+import { plannedSpendingAmount, type SpendingPeriod } from './spendingGuide';
 import { spendingShareLeft } from './spendingShare';
 
 const paceStyles = {
@@ -134,23 +134,25 @@ function AllowanceGauge({
 export function SpendingProgress({
   summary,
   hasActivity,
+  period,
 }: {
   summary: SpendingSummary;
   hasActivity: boolean;
+  period: SpendingPeriod;
 }) {
-  const { overall, month, daysRemaining, snapshotDate } = summary;
+  const { overall, month, snapshotDate } = summary;
+  const label = `Overall ${period.toLowerCase()} plan`;
+  const amount = plannedSpendingAmount(overall.allocationOere, month, period);
   if (!hasActivity) {
     const total = formatDkk(overall.allocationOere);
     return (
       <View style={styles.summary}>
-        <AllowanceGauge
-          label="Overall daily plan"
-          amount={`About ${formatGuideDkk(plannedDailyDkk(overall.allocationOere, month))}`}
-          fraction={null}
-        />
-        <AppText variant="small" style={styles.secondary}>
-          {total} planned this month
-        </AppText>
+        <AllowanceGauge label={label} amount={amount} fraction={null} />
+        {period !== 'Monthly' ? (
+          <AppText variant="small" style={styles.secondary}>
+            {total} planned this month
+          </AppText>
+        ) : null}
         <AppText variant="small" style={styles.secondary}>
           Awaiting account data for this month
         </AppText>
@@ -160,7 +162,6 @@ export function SpendingProgress({
 
   const fraction = spendingShareLeft(overall);
   const overBudget = overall.overspentOere > 0;
-  const lastDay = daysRemaining === 1;
   const { from, to } = summary.quality.coverage;
   const canAssessPace =
     overall.limitations.length === 0 &&
@@ -170,14 +171,6 @@ export function SpendingProgress({
     to !== null &&
     to >= snapshotDate;
   const pace = canAssessPace ? monthlySpendingPace(overall, snapshotDate) : 'unavailable';
-  const amount = lastDay
-    ? formatDkk(overBudget ? overall.overspentOere : overall.remainingOere)
-    : `About ${formatGuideDkk(overall.dailyGuideDkk)}`;
-  const label = lastDay
-    ? overBudget
-      ? 'Over your allowance'
-      : 'Left this month'
-    : 'Overall daily spending guide';
 
   return (
     <View style={styles.summary}>
@@ -187,18 +180,12 @@ export function SpendingProgress({
         fraction={overBudget ? 0 : fraction}
         pace={pace}
       />
-      {!lastDay ? (
-        <AppText variant="small" style={styles.center}>
-          {overBudget
-            ? `${formatDkk(overall.overspentOere)} over your allowance`
-            : `${formatDkk(overall.remainingOere)} left this month`}
-        </AppText>
-      ) : null}
-      {pace === 'on-pace' &&
-      fraction === 1 &&
-      overall.remainingOere === overall.allocationOere + overall.carriedInOere ? (
-        <AppText variant="small">0 kr. used</AppText>
-      ) : null}
+      <AppText variant="small" style={styles.center}>
+        {overBudget
+          ? `${formatDkk(overall.overspentOere)} over your allowance`
+          : `${formatDkk(overall.remainingOere)} left this month`}
+      </AppText>
+      <AppText variant="small">{formatDkk(overall.recordedSpendingOere)} spent this month</AppText>
       {fraction === null ? (
         <AppText variant="small" style={styles.center}>
           No spending allocation

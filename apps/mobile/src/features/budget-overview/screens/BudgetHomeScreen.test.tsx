@@ -101,7 +101,7 @@ it('US-06/10: an unavailable selection offers explicit selection without opening
       'The selected budget is unavailable. Choose one of your saved budgets above.',
     ),
   ).toBeVisible();
-  expect(screen.queryByText('Overall daily spending guide')).toBeNull();
+  expect(screen.queryByText('Overall daily plan')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Choose budget' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'My budget' }));
   expect(callbacks.onSelect).toHaveBeenCalledWith('one');
@@ -133,7 +133,7 @@ it('US-06: shows source snapshot guides and preserves the saved plan on independ
   expect(screen.getAllByText('24.000 kr.')[0]!).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Retry spending' }));
   expect(await screen.findByRole('button', { name: 'View Monthly salary details' })).toBeVisible();
-  expect(screen.getByText('2.800 kr. left this month')).toBeVisible();
+  expect(screen.getAllByText('2.800 kr. left this month')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Budget details' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Refresh budgets' })).toBeNull();
 });
@@ -216,7 +216,7 @@ it('US-06/12: switches between the current dashboard and a monthly recap', async
       onReturnCurrentMonth={onReturnCurrentMonth}
     />,
   );
-  expect(await screen.findByText('Overall daily spending guide')).toBeVisible();
+  expect(await screen.findByText('Overall daily plan')).toBeVisible();
   expect(screen.queryByRole('header', { name: 'Monthly recap' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Current month' })).toBeNull();
   expect(screen.queryByText('Historical view · Current plan applied')).toBeNull();
@@ -237,7 +237,7 @@ it('US-10: undated records have their own review action', async () => {
   expect(onOpenUndated).toHaveBeenCalledWith('one');
 });
 
-it('keeps the last spending snapshot on refresh failure and updates both amounts on retry', async () => {
+it('keeps the last spending snapshot on refresh failure and updates activity on retry while preserving the planned amount', async () => {
   const first = spendingSummary(saved);
   const loadSpending = jest
     .fn()
@@ -260,7 +260,7 @@ it('keeps the last spending snapshot on refresh failure and updates both amounts
   expect(await details().findByText('2.500 kr.')).toBeVisible();
   await fireEvent.press(details().getByRole('button', { name: 'Back' }));
   expect(screen.getByText('2.500 kr. left this month')).toBeVisible();
-  expect(screen.getByText('About 147 kr.')).toBeVisible();
+  expect(screen.getByText('About 258 kr.')).toBeVisible();
 });
 
 it('replaces the spending figures when switching between independent budgets', async () => {
@@ -274,8 +274,13 @@ it('replaces the spending figures when switching between independent budgets', a
   const load = async () => budgets;
   const loadSpending = async (id: string) => {
     const data = spendingSummary(id === saved.id ? saved : second);
-    if (id === second.id)
-      data.overall = { ...data.overall, remainingOere: 680000, dailyGuideDkk: 400 };
+    if (id === second.id) {
+      data.overall = { ...data.overall, allocationOere: 1240000, remainingOere: 680000 };
+      data.pots = data.pots.map((pot) => ({
+        ...pot,
+        numbers: { ...pot.numbers, remainingOere: 680000 },
+      }));
+    }
     return data;
   };
   const view = await render(
@@ -286,7 +291,7 @@ it('replaces the spending figures when switching between independent budgets', a
       loadSpending={loadSpending}
     />,
   );
-  await screen.findByText('Overall daily spending guide');
+  await screen.findByText('Overall daily plan');
   await view.rerender(
     <BudgetHomeScreen
       {...callbacks}
@@ -295,7 +300,7 @@ it('replaces the spending figures when switching between independent budgets', a
       loadSpending={loadSpending}
     />,
   );
-  expect(await screen.findByText('6.800 kr. left this month')).toBeVisible();
+  expect(await screen.findAllByText('6.800 kr. left this month')).toHaveLength(2);
   expect(screen.getByText('About 400 kr.')).toBeVisible();
   expect(screen.queryByText('2.800 kr. left this month')).toBeNull();
 });
