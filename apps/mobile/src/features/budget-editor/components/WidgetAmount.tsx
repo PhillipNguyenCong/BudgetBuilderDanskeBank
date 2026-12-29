@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
+import { Button } from '../../../foundation/components/Button';
 import { TextField } from '../../../foundation/components/TextField';
 import { formatDkk } from '../../budget-shared';
 import { colors, fonts, spacing } from '../../../foundation/theme/theme';
@@ -9,46 +10,60 @@ export function WidgetAmount({
   widget,
   onChange,
   onAmountBlur,
+  onAddRow,
 }: {
   widget: DraftWidget;
   onChange: (widget: DraftWidget) => void;
   onAmountBlur: (rowId: string) => void;
+  onAddRow?: (() => void) | undefined;
 }) {
   const name = widget.name || 'Unnamed widget';
   const fixed = widget.type === 'FIXED_EXPENSE';
-  const row = widget.rows[0];
   const total = widgetTotal(widget);
   const numericTotal = total.endsWith(' kr.');
   const hasBillInput = fixed && widget.rows.some((item) => item.input.trim() !== '');
   return (
     <>
-      {!fixed && row && widget.rows.length === 1 ? (
-        <TextField
-          containerStyle={styles.cell}
-          appearance="bubble"
-          style={[styles.mainInput, styles.alignRight]}
-          label="DKK / month"
-          keyboardDone
-          hideLabel
-          suffix={row.input.trim() ? 'kr.' : undefined}
-          placeholder="Angiv beløb"
-          placeholderTextColor={colors.muted}
-          accessibilityHint="Monthly amount in DKK"
-          accessibilityLabel={`${name} row 1 amount in DKK`}
-          value={row.input}
-          displayValue={
-            parseAmount(row).amount !== undefined
-              ? formatDkk(parseAmount(row).amount!).replace(/ kr\.$/, '')
-              : row.input
-          }
-          keyboardType="decimal-pad"
-          maxLength={24}
-          error={parseAmount(row).error}
-          onBlur={() => onAmountBlur(row.id)}
-          onChangeText={(input) => {
-            if (isAmountInput(input)) onChange({ ...widget, rows: [{ ...row, input }] });
-          }}
-        />
+      {!fixed && widget.rows.length === 0 && onAddRow ? (
+        <Button label={`Add amount to ${name}`} variant="secondary" onPress={onAddRow} />
+      ) : !fixed && (widget.rows.length === 1 || onAddRow) ? (
+        widget.rows.map((row, index) => (
+          <TextField
+            key={row.id}
+            containerStyle={styles.cell}
+            appearance="bubble"
+            style={[styles.mainInput, styles.alignRight]}
+            label={widget.rows.length > 1 ? row.label : 'DKK / month'}
+            keyboardDone
+            hideLabel={widget.rows.length === 1}
+            suffix={row.input.trim() ? 'kr.' : undefined}
+            placeholder="Angiv beløb"
+            placeholderTextColor={colors.muted}
+            accessibilityHint="Monthly amount in DKK"
+            accessibilityLabel={
+              widget.rows.length === 1
+                ? `${name} row 1 amount in DKK`
+                : `${name}, ${row.label}, row ${index + 1} amount in DKK`
+            }
+            value={row.input}
+            displayValue={
+              parseAmount(row).amount !== undefined
+                ? formatDkk(parseAmount(row).amount!).replace(/ kr\.$/, '')
+                : row.input
+            }
+            keyboardType="decimal-pad"
+            maxLength={24}
+            error={parseAmount(row).error}
+            onBlur={() => onAmountBlur(row.id)}
+            onChangeText={(input) => {
+              if (isAmountInput(input))
+                onChange({
+                  ...widget,
+                  rows: widget.rows.map((item) => (item.id === row.id ? { ...row, input } : item)),
+                });
+            }}
+          />
+        ))
       ) : (
         <View style={styles.cell}>
           {fixed ? (

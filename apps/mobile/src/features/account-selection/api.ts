@@ -1,1 +1,1 @@
-export { loadAccountSelection, type AccountSelectionData } from './api/accounts';
+export { listAccounts, loadAccountSelection, type AccountSelectionData } from './api/accounts';

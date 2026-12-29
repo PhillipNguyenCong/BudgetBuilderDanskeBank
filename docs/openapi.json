@@ -160,10 +160,11 @@
             "schema": {
               "type": "string",
               "enum": [
-                "undated"
+                "undated",
+                "uncategorized"
               ]
             },
-            "description": "Separate undated-record review view."
+            "description": "Review undated records or uncategorized purchases since budget creation across active months."
           },
           {
             "name": "limit",
@@ -7523,6 +7524,11 @@
             ]
           },
           "retainedCorrectionCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "uncategorizedCount": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991

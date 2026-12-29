@@ -21,6 +21,7 @@ const safeMessages: Record<string, string> = {
   CORRECTION_CONFLICT:
     'This classification changed. Reload the latest classification before saving again.',
   PLAN_CHANGED: 'The budget plan changed. Reload the latest data before saving again.',
+  REVISION_CONFLICT: 'This budget changed while you were editing. Check the latest saved plan.',
   INVALID_ASSIGNMENT: 'Choose an eligible pot for this transaction direction.',
 };
 const unconfirmed = (resourceLabel = 'budget') =>

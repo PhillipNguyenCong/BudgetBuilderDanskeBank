@@ -57,7 +57,8 @@ export class SpendingService {
       return `${part('year')}-${part('month')}-${part('day')}`;
     };
     const today = calendarDate(this.clock());
-    const startMonth = calendarDate(new Date(budget.createdAt)).slice(0, 7);
+    const startDate = calendarDate(new Date(budget.createdAt));
+    const startMonth = startDate.slice(0, 7);
     const currentMonth = today.slice(0, 7) < startMonth ? startMonth : today.slice(0, 7);
     const availableMonths: string[] = [];
     const cursor = new Date(`${startMonth}-01T00:00:00Z`);
@@ -87,16 +88,25 @@ export class SpendingService {
         predictBill: this.accounts.predictBill,
       }).suggestions;
     const billSuggestions = suggestionsAt(date);
-    const calculated = calculateLiveBudgetSnapshot({
-      plan: budget.plan,
-      accountId: budget.accountId,
-      transactions: data.transactions,
-      corrections,
-      billSuggestions,
-      predictMerchant: this.accounts.merchantRelease?.predict,
-      date,
-      coverage: data.quality.coverage,
-    });
+    const calculate = (date: string, bills: typeof billSuggestions) =>
+      calculateLiveBudgetSnapshot({
+        plan: budget.plan,
+        accountId: budget.accountId,
+        transactions: data.transactions,
+        corrections,
+        billSuggestions: bills,
+        predictMerchant: this.accounts.merchantRelease?.predict,
+        date,
+        coverage: data.quality.coverage,
+      });
+    const calculated = calculate(date, billSuggestions);
+    const inboxDate = sourceCutoff < today ? sourceCutoff : today;
+    const inbox = () => {
+      if (inboxDate < startDate) return [];
+      const current =
+        date === inboxDate ? calculated : calculate(inboxDate, suggestionsAt(inboxDate));
+      return current.uncategorized.filter((item) => item.transaction.date! >= startDate);
+    };
     const snapshotVersion = createHash('sha256')
       .update(
         JSON.stringify([
@@ -105,6 +115,7 @@ export class SpendingService {
           this.accounts.merchantRelease?.version ?? null,
           date,
           sourceCutoff,
+          inboxDate,
           data.quality,
           data.transactions,
           billSuggestions,
@@ -124,6 +135,7 @@ export class SpendingService {
       startMonth,
       currentMonth,
       calculated,
+      inbox,
       suggestionsAt,
       corrections,
       snapshotVersion,
@@ -140,6 +152,7 @@ export class SpendingService {
       startMonth,
       currentMonth,
       calculated: c,
+      inbox,
       suggestionsAt,
       corrections,
       snapshotVersion,
@@ -206,6 +219,7 @@ export class SpendingService {
       availableMonths,
       startMonth,
       currentMonth,
+      uncategorizedCount: inbox().length,
       undatedReviewCount: c.activity.filter((item) => item.transaction.date === null).length,
       month: date.slice(0, 7),
       daysRemaining: remainingDays(date),
@@ -229,7 +243,11 @@ export class SpendingService {
     });
   }
   async activity(ownerId: string, id: string, query: z.infer<typeof ActivityQuerySchema>) {
-    const { calculated, budget, date, snapshotVersion } = await this.view(ownerId, id, query.month);
+    const { calculated, budget, date, snapshotVersion, inbox } = await this.view(
+      ownerId,
+      id,
+      query.month,
+    );
     if (query.expectedSnapshotVersion && query.expectedSnapshotVersion !== snapshotVersion)
       throw new AppError(
         409,
@@ -237,14 +255,17 @@ export class SpendingService {
         'Spending inputs changed. Refresh spending and activity together.',
       );
     if (query.potId && !budget.plan.pots.some((p) => p.id === query.potId)) throw notFound();
-    const items = calculated.activity.filter(
-      (a) =>
-        (!query.potId || a.potId === query.potId) &&
-        (query.review === 'undated'
-          ? a.transaction.date === null
-          : query.range === 'account' ||
-            !!a.transaction.date?.startsWith(query.month ?? date.slice(0, 7))),
-    );
+    const items =
+      query.review === 'uncategorized'
+        ? inbox()
+        : calculated.activity.filter(
+            (a) =>
+              (!query.potId || a.potId === query.potId) &&
+              (query.review === 'undated'
+                ? a.transaction.date === null
+                : query.range === 'account' ||
+                  !!a.transaction.date?.startsWith(query.month ?? date.slice(0, 7))),
+          );
     return {
       budgetRevision: budget.revision,
       snapshotVersion,

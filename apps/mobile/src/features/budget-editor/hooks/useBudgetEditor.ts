@@ -144,8 +144,17 @@ export function useBudgetEditor({
     }));
     setReviewSavings(false);
   }
-  function addRow() {
-    if (overlay) changeWidget({ ...overlay, rows: [...overlay.rows, newRow(nextId(draft))] });
+  function addRow(widgetId: string) {
+    const widget = draft.widgets.find((item) => item.id === widgetId);
+    if (!widget) return;
+    const row = newRow(nextId(draft));
+    changeWidget({
+      ...widget,
+      rows: [
+        ...widget.rows,
+        widget.type === 'FIXED_EXPENSE' ? row : { ...row, label: widget.name },
+      ],
+    });
   }
   function addSuggestedBills(targetId: string, suggestions: BillSuggestion[], onlyIfEmpty = false) {
     if (busy || !suggestions.length) return;

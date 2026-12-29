@@ -44,7 +44,7 @@ const snapshot = (
     coverage: { from: '2026-10-01', to: '2026-10-15', completeMonths: 0 },
   });
 
-test('US-06: bill matching, default spending and purchases update remaining automatically', () => {
+test('US-06: bill matching, unassigned spending and purchases update remaining automatically', () => {
   const before = snapshot([transaction('rent', 'Rent', 900000)]);
   assert.equal(before.overall.recordedSpendingOere, 0);
   const after = snapshot([
@@ -52,11 +52,11 @@ test('US-06: bill matching, default spending and purchases update remaining auto
     transaction('shop', 'Grocery shop'),
   ]);
   assert.equal(after.overall.remainingOere, 750000);
-  assert.equal(after.activity.find((a) => a.transaction.id === 'shop')!.potId, 'spending');
+  assert.equal(after.activity.find((a) => a.transaction.id === 'shop')!.potId, null);
   assert.equal(after.activity.find((a) => a.transaction.id === 'rent')!.potId, 'bills');
 });
 
-test('US-04/06: Groceries and Fun have independent guides; unmatched and uncertain spending default to Fun', () => {
+test('US-04/06: Groceries and Fun have independent guides; unmatched spending reduces the total without a guessed pot', () => {
   const plan = structuredClone(createBudgetExample.plan);
   const spending = plan.pots.find((pot) => pot.type === 'SPENDING')!;
   if (spending.type !== 'SPENDING') throw new Error('Missing spending fixture');
@@ -83,16 +83,11 @@ test('US-04/06: Groceries and Fun have independent guides; unmatched and uncerta
     coverage: { from: '2026-10-01', to: '2026-10-15', completeMonths: 0 },
   });
   assert.equal(result.activity.find((item) => item.transaction.id === 'food')!.potId, 'food');
-  assert.equal(
-    result.activity.find((item) => item.transaction.id === 'cinema')!.potId,
-    spending.id,
-  );
-  assert.equal(
-    result.activity.find((item) => item.transaction.id === 'uncertain')!.potId,
-    spending.id,
-  );
+  assert.equal(result.activity.find((item) => item.transaction.id === 'cinema')!.potId, null);
+  assert.equal(result.activity.find((item) => item.transaction.id === 'uncertain')!.potId, null);
   assert.equal(result.pots.find((pot) => pot.potId === 'food')!.numbers.remainingOere, 190000);
-  assert.equal(result.pots.find((pot) => pot.potId === spending.id)!.numbers.remainingOere, 580000);
+  assert.equal(result.pots.find((pot) => pot.potId === spending.id)!.numbers.remainingOere, 600000);
+  assert.equal(result.overall.remainingOere, 770000);
   assert.equal(
     result.pots.find((pot) => pot.potId === spending.id)!.numbers.reviewAffectingCount,
     2,
@@ -154,7 +149,7 @@ test('US-04/06: a conflicting named payee cannot bypass saved merchant identity 
       date: '2026-10-15',
       coverage: { from: '2026-10-01', to: '2026-10-15', completeMonths: 0 },
     });
-    assert.equal(result.activity[0]!.potId, 'spending');
+    assert.equal(result.activity[0]!.potId, null);
     assert.equal(result.overall.recordedSpendingOere, 50000);
   }
 });
@@ -209,7 +204,7 @@ test('US-10: ambiguous matches, source collisions, unknown direction/status/date
     coverage: { from: '2026-10-02', to: '2026-10-15', completeMonths: 0 },
   });
   assert.equal(ambiguous.activity[0]!.potId, null);
-  assert.equal(ambiguous.overall.remainingOere, 800000);
+  assert.equal(ambiguous.overall.remainingOere, 750000);
   assert.ok(ambiguous.overall.limitations.some((message) => message.includes('coverage')));
 });
 

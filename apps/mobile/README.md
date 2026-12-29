@@ -1,6 +1,8 @@
 # Native mobile app
 
-First frontend delivery: React Native, TypeScript and Expo SDK 58 with Expo Router. Four working tabs open on Budget. Create budget opens account selection; Home, Cards and More are explicit demo screens. Account selection reads the local backend profile, masked accounts, coverage and existing budgets. Budget also offers an offline sample-widget editor. Setup saves through the backend and opens the spending overview for the linked account’s source-date snapshot. Add bills discovers account-derived fixed expenses on demand. Create Auto Budget offers explicitly confirmed rules-based allocation. Full AI budget generation, saved-plan editing and login remain deferred.
+First frontend delivery: React Native, TypeScript and Expo SDK 58 with Expo Router. Four working tabs open on Budget. Create budget opens account selection; Home, Cards and More are explicit demo screens. Account selection reads the local backend profile, masked accounts, coverage and existing budgets. Budget also offers an offline sample-widget editor. Setup saves through the backend and opens the spending overview for the linked account’s source-date snapshot. Add bills discovers account-derived fixed expenses on demand. Create Auto Budget offers explicitly confirmed rules-based allocation. Saved plans can be edited from the bottom of the Budget overview. Full AI budget generation and login remain deferred.
+
+The saved budget screen shows **Notifications** above the month heading when transactions need a category. Review purchases across active months, skip without saving or confirm an expense pot or transfer. The inbox updates with the spending snapshot on focus, refresh and confirmed saves. It does not use push notifications.
 
 ## Start on iPhone
 
@@ -41,6 +43,7 @@ Root `npm test` still runs only backend/shared Node tests. `npm run typecheck` c
 - `src/foundation/theme`: colors, typography and spacing.
 - `src/features/account-selection`: account eligibility/loading hook, account list and history components.
 - `src/features/budget-creation`: setup checks, initial manual plan, save/recovery hook and creation UI.
+- `src/features/budget-edit`: loads an existing plan and fixed account, saves against the loaded revision and handles save recovery.
 - `src/features/budget-editor`: draft hook and validation adapter; composed widgets, bill inputs, confirmed auto allocation, savings review and rollover controls. Its React Native-free `api.ts` exposes draft operations to the synthetic HTTP integration harness.
 - `src/features/budget-overview`: saved-budget/spending/activity hooks, summary and tile presentation, Budget-stack pot/activity screens and a transaction-correction container. API requests have a React Native-free public `api.ts` entry for integration tests.
 - `src/features/budget-preview`: offline sample-plan factory and preview screen.
@@ -51,7 +54,7 @@ Root `npm test` still runs only backend/shared Node tests. `npm run typecheck` c
 
 Each feature exposes its supported interface through `index.ts`. Routes and other features use these public exports; internal modules import local files directly. The account-selection and budget-creation features also expose `api.ts` as a small React Native-free public entry for setup orchestration and the Node integration harness. Only test mocks target implementation modules directly. Do not export every component from a feature or import another feature's private files.
 
-Screens compose named components; hooks own request/draft state, cancellation and transitions. Display components receive explicit props and callbacks, with styles and prop types in the same file. Keep financial algorithms in budget-core and foundation components domain-agnostic. Creation and preview share the editor; overview reads saved contracts without importing draft state. See [refactor criteria and verification](../../docs/mobile-feature-refactor-story.md).
+Screens compose named components; hooks own request/draft state, cancellation and transitions. Display components receive explicit props and callbacks, with styles and prop types in the same file. Keep financial algorithms in budget-core and foundation components domain-agnostic. Creation, editing and preview share the editor; overview reads saved contracts without importing draft state. See [refactor criteria and verification](../../docs/mobile-feature-refactor-story.md).
 
 The Figma reference is [Your money, organised](https://www.figma.com/design/0ka6z9Ob7PgioGkZfnEN4V?node-id=194-9). Layout adapts to native safe areas and scalable text. Create budget opens account selection; Continue opens manual setup for an eligible account. Saving returns to Budget with the new plan selected.
 
@@ -99,13 +102,17 @@ Pot details and all-account activity are native child routes in Budget, preservi
 
 Summary/activity share a snapshot version. Changing plans, source inputs or corrections invalidates older activity pages; re-entry restarts activity from page one. Saved plans remain available when spending reads fail. The existing Refresh budgets action and the independent spending/activity retry controls remain available.
 
-Default memory storage lasts until server restart. Durable correction storage requires the generated PostgreSQL migration to be applied through a separate explicit action. Forecasts, accumulated/reserved balances, persisted closed-month history, budget editing and rollover execution remain deferred. See [spending delivery](../../docs/mobile-spending-story.md) and the [earlier overview slice](../../docs/mobile-saved-overview-story.md). Native device verification remains pending.
+Default memory storage lasts until server restart. Durable correction storage requires the generated PostgreSQL migration to be applied through a separate explicit action. Forecasts, accumulated/reserved balances, persisted closed-month history and rollover execution remain deferred. See [spending delivery](../../docs/mobile-spending-story.md) and the [earlier overview slice](../../docs/mobile-saved-overview-story.md). Native device verification remains pending.
 
 Fixed-expense bill rows offer Monthly, Quarterly, Every 6 months, Yearly and Every 2 years inside the overlay. Enter the amount per payment; the row shows its monthly equivalent and the header shows Set aside per month. Choosing frequency never replaces the payment amount. Saved plans display both frequency and monthly allocation. More info explains rounding and the absence of payment scheduling/catch-up funding.
 
 Mobile pages and full-screen budget overlays use the same leading back arrow beside the title, with a 44 × 44 touch target and the screen-reader label “Back”. Existing discard confirmation remains in the routes; the control is disabled while creation is saving.
 
 Inside Fixed expenses, Add bill focuses the new bill name and scrolls it into view. Next (or the keyboard submit action) moves to its amount. OK dismisses the keyboard without closing the overlay; Done becomes available once editing and the keyboard have ended. The back arrow remains available in the header. Physical-device keyboard, scrolling and accessibility verification is still pending.
+
+## Edit a saved budget
+
+Scroll to the bottom of the saved Budget overview and choose **Edit budget**. Edit the existing plan name, allocations, bills and rollover settings, then choose **Save changes**. The account stays fixed and previous suggestions are kept with the saved rows. Back asks before discarding an edited draft. If a save conflicts or cannot be confirmed, check the latest saved plan. Reloading a newer revision asks before discarding local edits.
 
 ## On-demand bill suggestions
 

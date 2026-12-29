@@ -15,9 +15,6 @@ export async function createBudget(accountId: string, plan: BudgetPlan, signal?:
   return requestJson('/api/v1/budgets', BudgetSchema, signal, undefined, { method: 'POST', body });
 }
 
-export function getBudget(id: string) {
-  return requestJson(`/api/v1/budgets/${encodeURIComponent(id)}`, BudgetSchema);
-}
 export function deleteBudget(id: string) {
   return requestJson(
     `/api/v1/budgets/${encodeURIComponent(id)}`,
@@ -31,16 +28,20 @@ export function deleteBudget(id: string) {
     { method: 'DELETE' },
   );
 }
-export function updateBudget(id: string, expectedRevision: number, plan: BudgetPlan) {
+
+export async function getBudget(id: string, signal?: AbortSignal) {
+  return requestJson(`/api/v1/budgets/${encodeURIComponent(id)}`, BudgetSchema, signal);
+}
+
+export async function updateBudget(
+  id: string,
+  expectedRevision: number,
+  plan: BudgetPlan,
+  signal?: AbortSignal,
+) {
   const body = UpdateBudgetSchema.parse({ expectedRevision, plan });
-  return requestJson(
-    `/api/v1/budgets/${encodeURIComponent(id)}`,
-    BudgetSchema,
-    undefined,
-    undefined,
-    {
-      method: 'PUT',
-      body,
-    },
-  );
+  return requestJson(`/api/v1/budgets/${encodeURIComponent(id)}`, BudgetSchema, signal, undefined, {
+    method: 'PUT',
+    body,
+  });
 }

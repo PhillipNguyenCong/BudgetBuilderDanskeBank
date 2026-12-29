@@ -26,6 +26,7 @@ export function BudgetEditor({
   salarySuggestion,
   onDirty,
   startBlank = false,
+  editingSaved = false,
   onSubmit,
   submitLabel,
   busy = false,
@@ -41,8 +42,9 @@ export function BudgetEditor({
   salarySuggestion?: SalarySuggestion | undefined;
   onDirty?: () => void;
   startBlank?: boolean;
-  submitLabel?: string | undefined;
+  editingSaved?: boolean;
   onSubmit?: (plan: BudgetPlan) => void;
+  submitLabel?: string | undefined;
   busy?: boolean;
   submitDisabled?: boolean;
   feedback?: ReactNode;
@@ -181,6 +183,7 @@ export function BudgetEditor({
               }}
               onChange={change}
               onAmountBlur={commitAmount}
+              onAddRow={editingSaved ? addRow : undefined}
             />
           </>
         ) : null}
@@ -242,7 +245,7 @@ export function BudgetEditor({
           onChange={change}
           onAddRow={() => {
             touchedBills.current.add(overlay.id);
-            addRow();
+            addRow(overlay.id);
           }}
           onClose={() => {
             touchedBills.current.add(overlay.id);

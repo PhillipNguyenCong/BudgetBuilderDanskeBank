@@ -11,11 +11,13 @@ export function BudgetWidget({
   onOpen,
   onChange,
   onAmountBlur,
+  onAddRow,
 }: {
   widget: DraftWidget;
   onOpen: () => void;
   onChange: (widget: DraftWidget) => void;
   onAmountBlur: (rowId: string) => void;
+  onAddRow?: (() => void) | undefined;
 }) {
   const { fontScale } = useWindowDimensions();
   const card = (
@@ -36,10 +38,15 @@ export function BudgetWidget({
           ]}
         >
           <View style={styles.nameCell}>
-            <WidgetHeader widget={widget} />
+            <WidgetHeader widget={widget} showSavedName={!!onAddRow} />
           </View>
           <View style={[styles.amountCell, fontScale > 1.3 && { width: '100%' }]}>
-            <WidgetAmount widget={widget} onChange={onChange} onAmountBlur={onAmountBlur} />
+            <WidgetAmount
+              widget={widget}
+              onChange={onChange}
+              onAmountBlur={onAmountBlur}
+              onAddRow={onAddRow}
+            />
           </View>
         </View>
       </View>

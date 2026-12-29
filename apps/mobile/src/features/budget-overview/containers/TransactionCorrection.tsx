@@ -13,6 +13,7 @@ export function TransactionCorrection({
   budget,
   month,
   initial,
+  review,
   onClose,
   onSaved,
   onRestoreFocus,
@@ -22,6 +23,7 @@ export function TransactionCorrection({
   budget: Budget;
   month?: string | undefined;
   initial: ClassifiedTransaction;
+  review?: { count: number; skip: () => void };
   onClose: () => void;
   onSaved: () => void;
   onRestoreFocus: () => void;
@@ -46,7 +48,7 @@ export function TransactionCorrection({
     />
   );
   async function submit() {
-    if (busy || mustReload) return;
+    if (busy || mustReload || (review && !decision)) return;
     setBusy(true);
     setError('');
     try {
@@ -90,12 +92,19 @@ export function TransactionCorrection({
   }
   return (
     <SavedBudgetModal
-      title="Transaction classification"
+      title={review ? 'Choose category' : 'Transaction classification'}
       onClose={onClose}
       onRestoreFocus={onRestoreFocus}
       busy={busy}
     >
-      <AppText variant="heading">{record.transaction.text}</AppText>
+      {review ? (
+        <AppText variant="label">
+          {review.count} {review.count === 1 ? 'transaction' : 'transactions'} remaining
+        </AppText>
+      ) : null}
+      <AppText variant="heading">
+        {record.transaction.text || record.transaction.counterparty || 'Transaction'}
+      </AppText>
       <AppText>
         {record.transaction.date ?? 'Date unknown'} ·{' '}
         {record.transaction.amountOere === null
@@ -113,7 +122,7 @@ export function TransactionCorrection({
         Only classification changes. Original bank records and your budget plan remain intact.
       </AppText>
       <View style={styles.choices}>
-        {choice('Use automatic assignment', null)}
+        {!review && choice('Use automatic assignment', null)}
         {record.transaction.direction === 'DEBIT'
           ? budget.plan.pots
               .filter((p) => p.type !== 'SAVINGS')
@@ -142,10 +151,21 @@ export function TransactionCorrection({
         />
       ) : null}
       <Button
-        label={busy ? 'Saving…' : 'Save classification'}
-        disabled={busy || mustReload}
+        label={
+          busy
+            ? 'Saving…'
+            : review
+              ? review.count > 1
+                ? 'Save and next'
+                : 'Save category'
+              : 'Save classification'
+        }
+        disabled={busy || mustReload || (!!review && !decision)}
         onPress={() => void submit()}
       />
+      {review ? (
+        <Button label="Skip for now" variant="secondary" disabled={busy} onPress={review.skip} />
+      ) : null}
     </SavedBudgetModal>
   );
 }

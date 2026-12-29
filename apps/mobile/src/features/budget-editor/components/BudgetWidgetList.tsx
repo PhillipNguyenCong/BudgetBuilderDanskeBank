@@ -10,12 +10,14 @@ export function BudgetWidgetList({
   onOpen,
   onChange,
   onAmountBlur,
+  onAddRow,
 }: {
   widgets: DraftWidget[];
   progress: ReturnType<typeof allocationProgress>;
   onOpen: (id: string) => void;
   onChange: (widget: DraftWidget) => void;
   onAmountBlur: (rowId: string) => void;
+  onAddRow?: ((widgetId: string) => void) | undefined;
 }) {
   return (
     <>
@@ -26,6 +28,7 @@ export function BudgetWidgetList({
             onOpen={() => onOpen(widget.id)}
             onChange={onChange}
             onAmountBlur={onAmountBlur}
+            onAddRow={onAddRow ? () => onAddRow(widget.id) : undefined}
           />
           {widget.type === 'INCOME' ? <WidgetAllocationStatus progress={progress} /> : null}
         </Fragment>

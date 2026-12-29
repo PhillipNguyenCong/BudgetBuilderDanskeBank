@@ -12,7 +12,11 @@ export function useBudgetActivity(
     limit,
     range,
     review,
-  }: { limit?: number; range?: 'account' | undefined; review?: 'undated' | undefined } = {},
+  }: {
+    limit?: number;
+    range?: 'account' | undefined;
+    review?: 'undated' | 'uncategorized' | undefined;
+  } = {},
 ) {
   const [state, setState] = useState({
     ownerScope: '',

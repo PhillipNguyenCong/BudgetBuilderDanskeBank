@@ -24,7 +24,7 @@ export function getBudgetActivity(
     offset?: number;
     potId?: string;
     month?: string;
-    review?: 'undated';
+    review?: 'undated' | 'uncategorized';
     expectedSnapshotVersion?: string;
   } = {},
   signal?: AbortSignal,

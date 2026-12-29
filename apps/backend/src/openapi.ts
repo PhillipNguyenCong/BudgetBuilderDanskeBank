@@ -121,8 +121,9 @@ export const openapi = {
         {
           name: 'review',
           in: 'query',
-          schema: { type: 'string', enum: ['undated'] },
-          description: 'Separate undated-record review view.',
+          schema: { type: 'string', enum: ['undated', 'uncategorized'] },
+          description:
+            'Review undated records or uncategorized purchases since budget creation across active months.',
         },
         {
           name: 'limit',

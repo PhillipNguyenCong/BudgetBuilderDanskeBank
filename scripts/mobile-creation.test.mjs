@@ -142,6 +142,16 @@ test('native feature API creates and reopens a manual budget against an isolated
     );
     await assert.rejects(loadBudgetSetup(account.id), /already has a budget/);
     assert.equal((await listBudgets()).length, 1);
+    const updatedPlan = { ...plan, name: 'Updated synthetic plan' };
+    const updated = await updateBudget(saved.id, saved.revision, updatedPlan);
+    assert.equal(updated.accountId, account.id);
+    assert.equal(updated.revision, saved.revision + 1);
+    assert.deepEqual((await getBudget(saved.id)).plan, updatedPlan);
+    await assert.rejects(
+      updateBudget(saved.id, saved.revision, plan),
+      (error) => error.code === 'REVISION_CONFLICT',
+    );
+    assert.deepEqual(await getBudget(saved.id), updated);
   } finally {
     if (previousUrl === undefined) delete process.env.EXPO_PUBLIC_API_URL;
     else process.env.EXPO_PUBLIC_API_URL = previousUrl;
@@ -208,7 +218,7 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
         },
         {
           id: 'cinema',
-          bookedOn: '2026-09-03',
+          bookedOn: '2026-09-15',
           direction: 'DEBIT',
           amount: { value: -200, currency: 'DKK' },
           status: 'BOOKED',
@@ -288,7 +298,27 @@ test('auto budget saves a two-year syn payment and reopens separate spending gui
     const food = saved.plan.pots.find((pot) => pot.purpose === 'GROCERIES');
     const fun = saved.plan.pots.find((pot) => pot.purpose === 'FUN');
     assert.equal(summary.pots.find((pot) => pot.potId === food.id).numbers.remainingOere, 380000);
-    assert.equal(summary.pots.find((pot) => pot.potId === fun.id).numbers.remainingOere, 80000);
+    assert.equal(summary.pots.find((pot) => pot.potId === fun.id).numbers.remainingOere, 100000);
+    assert.equal(summary.uncategorizedCount, 1);
+    const inbox = await getBudgetActivity(saved.id, {
+      review: 'uncategorized',
+      expectedSnapshotVersion: summary.snapshotVersion,
+    });
+    assert.equal(inbox.items.length, 1);
+    const cinema = inbox.items[0];
+    assert.equal(cinema.transaction.text, 'Cinema');
+    assert.equal(cinema.potId, null);
+    await correctBudgetTransaction(
+      saved.id,
+      cinema.transaction.id,
+      cinema.correctionRevision,
+      saved.revision,
+      { kind: 'EXPENSE', potId: fun.id },
+    );
+    const classified = await getSpendingSummary(saved.id);
+    assert.equal(classified.uncategorizedCount, 0);
+    assert.equal(classified.overall.recordedSpendingOere, summary.overall.recordedSpendingOere);
+    assert.equal(classified.pots.find((pot) => pot.potId === fun.id).numbers.remainingOere, 80000);
     const current = await getBudget(saved.id);
     const adjusted = structuredClone(current.plan);
     adjusted.pots.find((pot) => pot.purpose === 'GROCERIES').rows[0].amountOere += 10000;

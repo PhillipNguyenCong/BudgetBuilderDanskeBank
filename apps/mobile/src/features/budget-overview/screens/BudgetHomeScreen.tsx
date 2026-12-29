@@ -1,3 +1,4 @@
+import { CategoryNotifications } from '../containers/CategoryNotifications';
 import { Button } from '../../../foundation/components/Button';
 import { isHistorical, monthLabel } from '../components/budgetMonth';
 import { BudgetMonthSchema } from '@budget-builder/contracts';
@@ -16,6 +17,7 @@ import { AppText } from '../../../foundation/components/AppText';
 
 export function BudgetHomeScreen({
   onCreate,
+  onEdit,
   onPreview,
   selectedId,
   month,
@@ -31,6 +33,7 @@ export function BudgetHomeScreen({
   onOpenActivity,
 }: {
   onCreate: () => void;
+  onEdit?: (budgetId: string) => void;
   onPreview: () => void;
   selectedId?: string;
   month?: string | undefined;
@@ -70,6 +73,18 @@ export function BudgetHomeScreen({
     <Screen
       contentStyle={selected ? { paddingTop: spacing.small, gap: spacing.medium } : undefined}
     >
+      {active &&
+      selected &&
+      spending.state.status === 'ready' &&
+      !!spending.state.data.uncategorizedCount ? (
+        <CategoryNotifications
+          key={selected.id}
+          summary={spending.state.data}
+          refresh={spending.retry}
+          refreshing={spending.state.refreshing}
+          refreshFailed={!!spending.state.error}
+        />
+      ) : null}
       {selected && onOpenBudgetLog ? (
         <View
           style={{
@@ -130,6 +145,7 @@ export function BudgetHomeScreen({
             remove(id);
             onSelect('');
           }}
+          onEdit={onEdit}
           onRetry={retry}
           showRefresh={
             !!state.refreshError ||

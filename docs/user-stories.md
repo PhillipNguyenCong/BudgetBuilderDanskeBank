@@ -18,7 +18,7 @@ Status: agreed customer-flow baseline with implementation status checked against
 | US-10 | Understand data limitations and recover from errors       | Partial: normalization, API issues/coverage and native account loading/error states                                                                                                                                         |
 | US-11 | Set optional automatic rollover                           | Partial: native setup preferences and backend persistence; execution/month-end decisions pending                                                                                                                            |
 | US-12 | Review monthly results and rollover history               | Partial: reconstructed month views; persisted closed results, rollover history and fallback decisions pending                                                                                                               |
-| US-13 | Edit an existing budget without regenerating suggestions  | Partial: revision-controlled backend update; native edit flow pending                                                                                                                                                       |
+| US-13 | Edit an existing budget without regenerating suggestions  | Partial: native editing and revision-controlled save available; pot configuration and closed history pending                                                                                                                                                       |
 | US-14 | Save for an item after budget creation                    | Planned prototype extension: sample proposal only; domain/API and recommendation logic deferred                                                                                                                             |
 
 US-10 applies throughout. Figma is a design/prototype reference, not evidence of production behavior or device verification. The native manual flow now goes from **Create budget → account selection → Continue → manual setup → Create budget → saved-plan overview**. The user chose manual creation before AI integration; this staged delivery does not satisfy the initial-suggestion criteria of US-04. The separate offline sample preview still never saves. Physical-device checks remain pending.
@@ -262,6 +262,8 @@ Requirements: FR-01, FR-03, FR-09, FR-10. Personas: P-01, P-02.
 5. Cancel leaves the persisted budget unchanged. Over-allocation and invalid rollover destinations block saving; positive unallocated income is permitted.
 6. Current-plan changes must not rewrite closed monthly history. The existing aggregate/revision API does not yet implement historical effective dates or monthly snapshots.
 
+The native edit action is available at the bottom of the saved overview. It opens the saved widgets with the linked account visible and read-only. Adding pots, changing pot colors and preserving frozen historical results remain outside the current slice.
+
 ## US-14 — Save for an item after creation
 
 As a customer with a saved budget, I want to review an allocation proposal for an item, so that I can decide whether to fund a named savings goal.
@@ -312,7 +314,7 @@ Stories were reordered to start with navigation and first-time guidance. Existin
 
 Stable US-01–12 identifiers are retained. US-13 makes the existing create/edit distinction explicit; US-14 records the agreed post-creation sample goal flow without claiming implemented goal contracts. The revised baseline adopts expandable spreadsheet-style widgets, initial-only AI suggestions, explicit savings-update confirmation and optional setup rollover with a month-end fallback. Weekly guidance and virtual-allocation invariants remain unchanged. No Figma, API or application code was changed by this documentation alignment.
 
-The subsequent focused-overlay decision supersedes inline expansion for the native editor; see [revised layout and verification](mobile-widget-editor-story.md#revised-widget-layout--focused-overlays). AI suggestions and saved-plan editing remain deferred.
+The subsequent focused-overlay decision supersedes inline expansion for the native editor; see [revised layout and verification](mobile-widget-editor-story.md#revised-widget-layout--focused-overlays). Full AI suggestions remain deferred.
 
 - [Source-snapshot spending](mobile-spending-story.md): automatic account activity, explainable attribution, exact monthly/weekly/daily guidance, native pot routes and optional independent corrections. Current-plan application and zero carry-in are explicit demonstration assumptions. This does not implement monthly history, live banking or month-end execution.
 
@@ -323,3 +325,11 @@ The [monthly view slice](monthly-budget-views-story.md) adds month selection and
 ## Budget log activation decision — US-06 / US-10 / US-12
 
 The [active-month Budget log](budget-log-story.md) replaces the month slider. List only the creation month and subsequent months through the current calendar month; opening imported bank records before creation must not create budget history. Actual Copenhagen creation month is used in the demonstration too, as explicitly chosen by the user. Source data may predate the budget, in which case missing coverage is visible rather than silently backdating its start. This does not implement frozen historical plans or closed month results.
+
+### US-06 / FR-02 — Review uncategorized purchases
+
+As a customer, I want to assign purchases the classifier cannot place, so that my spending pots reflect my choices.
+
+- Above the budget title, show a notification only for unresolved, reconciled purchases on the linked account from the budget creation date (Copenhagen calendar day) through the current available snapshot. Include earlier active months, even when viewing a different month.
+- Count known debit amounts once in their month's overall spending or commitments, without guessing a pot. Exclude transfers, superseded or cancelled records, credits and unknown directions. Keep undated movements in their separate review.
+- Review newest first. Choose a spending or fixed expense pot, mark a transfer, or skip without writing. Refresh after confirmed saves and hide the card when none remain. Existing customer decisions take priority.

@@ -181,3 +181,69 @@ test('US-12: Copenhagen creation month governs the log across a UTC month bounda
   assert.equal(summary.startMonth, '2026-10');
   assert.deepEqual(summary.availableMonths, ['2026-10']);
 });
+
+test('US-06: category inbox spans active months, isolates purchases and clears after correction', async () => {
+  let now = new Date('2026-08-15T12:00:00Z');
+  const bank = new JsonBankDataProvider({
+    load: async () => ({
+      ...demoData,
+      meta: {
+        generatedAt: '2026-09-03T12:00:00Z',
+        period: { from: '2026-08-01', to: '2026-09-03' },
+      },
+      transactions: {
+        items: ['2026-08-10', '2026-08-16', '2026-09-02', '2026-09-03'].map((bookedOn, i) => ({
+          id: 'purchase-' + i,
+          bookedOn,
+          direction: 'DEBIT',
+          amount: { value: -100, currency: 'DKK' },
+          originalTransactionText: i === 2 ? 'Rent' : 'Mystery ' + i,
+          status: i === 3 ? 'CANCELLED' : 'BOOKED',
+        })),
+      },
+    }),
+  });
+  const app = createApp({
+    bank,
+    clock: () => now,
+    budgets: new MemoryBudgetRepository(),
+    identity: () => ({ userId: 'demo-user' }),
+  });
+  const created = (await request(app).post('/api/v1/budgets').send(createBudgetExample).expect(201))
+    .body;
+  now = new Date('2026-09-03T12:00:00Z');
+  const path = '/api/v1/budgets/' + created.id;
+  const summary = async () =>
+    (
+      await request(app)
+        .get(path + '/spending')
+        .expect(200)
+    ).body;
+  assert.equal((await summary()).uncategorizedCount, 1);
+  const review = async () =>
+    (
+      await request(app)
+        .get(path + '/activity?review=uncategorized')
+        .expect(200)
+    ).body.items;
+  const [item] = await review();
+  assert.equal(item.transaction.date, '2026-08-16');
+  assert.equal(item.potId, null);
+  await request(app)
+    .put(path + '/transactions/' + item.transaction.id + '/correction')
+    .send({
+      expectedRevision: 0,
+      expectedBudgetRevision: created.revision,
+      decision: { kind: 'EXPENSE', potId: 'spending' },
+    })
+    .expect(200);
+  assert.deepEqual(await review(), []);
+  assert.equal((await summary()).uncategorizedCount, 0);
+  const august = (
+    await request(app)
+      .get(path + '/spending?month=2026-08')
+      .expect(200)
+  ).body;
+  assert.equal(august.overall.recordedSpendingOere, 20000);
+  assert.equal(august.pots[0].numbers.recordedSpendingOere, 10000);
+});

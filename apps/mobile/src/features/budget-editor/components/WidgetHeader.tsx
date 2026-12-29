@@ -11,18 +11,26 @@ const descriptions = {
   SAVINGS: 'Monthly savings',
 };
 
-export function WidgetHeader({ widget }: { widget: DraftWidget }) {
+export function WidgetHeader({
+  widget,
+  showSavedName = false,
+}: {
+  widget: DraftWidget;
+  showSavedName?: boolean;
+}) {
   return (
     <View style={styles.column}>
       <View style={styles.titleRow}>
         <AppText variant="label" style={styles.title}>
-          {widget.type === 'INCOME'
-            ? 'Income'
-            : widget.type === 'SPENDING'
-              ? widget.purpose
-                ? widget.name
-                : 'Budget'
-              : typeLabels[widget.type]}
+          {showSavedName
+            ? widget.name
+            : widget.type === 'INCOME'
+              ? 'Income'
+              : widget.type === 'SPENDING'
+                ? widget.purpose
+                  ? widget.name
+                  : 'Budget'
+                : typeLabels[widget.type]}
         </AppText>
       </View>
       <AppText variant="small" style={styles.description}>

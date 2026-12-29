@@ -146,14 +146,6 @@ export function SnapshotNotice({
                   days elapsed.
                 </AppText>
               ) : null}
-              {summary.defaultSpendingPotId ? (
-                <AppText variant="small">
-                  Unmatched spending goes to{' '}
-                  {summary.budget.plan.pots.find((pot) => pot.id === summary.defaultSpendingPotId)
-                    ?.name ?? 'the default spending pot'}
-                  . You can change the category in transactions.
-                </AppText>
-              ) : null}
               <AppText variant="small">
                 Pots are virtual allowances. This demo starts each month with zero carried in.
                 Refresh spending reloads the available snapshot. New source data loads when the demo

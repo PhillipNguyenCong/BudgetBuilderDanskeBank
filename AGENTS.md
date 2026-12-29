@@ -105,7 +105,11 @@ Inspect the actual manifests and lockfiles before choosing commands or a package
 
 ## Git and completion
 
-Inspect the branch, working tree and current diff before editing. Preserve unrelated user changes. Use focused commits and feature branches named codex/<short-description> when a new branch is appropriate. Do not assume a dev branch exists or automatically merge into main. Follow the user's requested delivery workflow and the repository's actual branch rules; never force-push or discard unrelated changes as routine cleanup.
+Inspect the branch, working tree and current diff before editing. Preserve unrelated user changes.
+
+Always create a new, dedicated branch named `codex/<short-description>` before starting each new feature. Never implement a feature directly on `main` or reuse another feature's branch. When continuing the same feature, use its existing branch.
+
+Use focused commits. Do not assume a dev branch exists or automatically merge into main. Follow the user's requested delivery workflow and the repository's actual branch rules; never force-push or discard unrelated changes as routine cleanup.
 
 A completion report should state what changed, which story or requirement it addresses, what was verified and what remains unresolved. Distinguish automated correctness checks from usability findings and measured forecast accuracy. Keep README and Architecture.md consistent with structural changes.
 

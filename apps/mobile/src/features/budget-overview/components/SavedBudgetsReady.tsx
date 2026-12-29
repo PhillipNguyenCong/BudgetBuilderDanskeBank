@@ -15,6 +15,7 @@ export function SavedBudgetsReady({
   onSelect,
   onCreate,
   onDelete,
+  onEdit,
   onRetry,
   showRefresh,
   spending,
@@ -29,6 +30,7 @@ export function SavedBudgetsReady({
   onSelect: (id: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => Promise<void>;
+  onEdit?: ((id: string) => void) | undefined;
   onRetry: () => void;
   showRefresh: boolean;
   spending: SpendingState;
@@ -72,6 +74,9 @@ export function SavedBudgetsReady({
       <Button label="New budget" variant="secondary" onPress={onCreate} />
       {showRefresh ? (
         <Button label="Refresh budgets" variant="secondary" onPress={onRetry} />
+      ) : null}
+      {selected && onEdit ? (
+        <Button label="Edit budget" onPress={() => onEdit(selected.id)} />
       ) : null}
       {selected ? (
         <DeleteBudgetAction

@@ -25,6 +25,7 @@ export default function Budget() {
       selectedId={typeof budgetId === 'string' && budgetId ? budgetId : undefined}
       onSelect={(id) => router.setParams({ budgetId: id, month: '' })}
       onCreate={() => router.push('/budget/select-account')}
+      onEdit={(id) => router.push({ pathname: '/budget/edit', params: { budgetId: id } })}
       onPreview={() => router.push('/budget/widget-preview')}
       onOpenPot={(id, potId) =>
         router.push({

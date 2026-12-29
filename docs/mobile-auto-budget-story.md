@@ -29,8 +29,8 @@ FR-07 and NFR-04. This is a deterministic allocation guide, not AI or a forecast
   requests cannot apply results. Applying updates committed allocation guidance too.
 - Results remain editable and unsaved. Only the existing review/Create budget action
   persists the accepted plan. Subsequent edits never trigger redistribution.
-- Unmatched purchases go to Fun when that purpose exists. Existing name matching and
-  manual corrections remain; older plans retain their first-Spending-pot default.
+- Unmatched purchases remain unassigned until reviewed, including for older plans.
+  Existing name matching and customer corrections take priority.
 
 ## Verification
 

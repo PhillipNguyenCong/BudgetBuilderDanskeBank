@@ -13,8 +13,8 @@ export function BudgetSubmission({
   reviewed,
   onReview,
 }: {
-  submitLabel?: string | undefined;
   onSubmit?: (plan: BudgetPlan) => void;
+  submitLabel?: string | undefined;
   result: ReturnType<typeof validateDraft>;
   busy: boolean;
   submitDisabled: boolean;

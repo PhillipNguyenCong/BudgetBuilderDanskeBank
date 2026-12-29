@@ -1,6 +1,6 @@
 import { categorizePurchase } from './categorize.js';
 import type { BillSuggestion } from '@budget-builder/contracts';
-import { predictedSpendingMerchant, spendingMerchant, type MerchantPredictor } from './merchant.js';
+import type { MerchantPredictor } from './merchant.js';
 import {
   DateSchema,
   type BudgetPlan,
@@ -112,7 +112,6 @@ type ActivityDraft = Omit<
 
 function classify(input: SnapshotInput): ActivityDraft[] {
   const spending = input.plan.pots.filter((pot) => pot.type === 'SPENDING');
-  const defaultPot = spending.find((pot) => pot.purpose === 'FUN')?.id ?? spending[0]?.id ?? null;
   const corrections = new Map(
     input.corrections.map((correction) => [correction.transactionId, correction]),
   );
@@ -225,29 +224,21 @@ function classify(input: SnapshotInput): ActivityDraft[] {
               ? classified.category
               : null;
           const merchantPot = merchant && spending.find((pot) => pot.purpose === merchant);
-          potId = possibleBill
-            ? null
-            : (found[0]?.id ?? (merchantPot ? merchantPot.id : defaultPot));
-          ambiguous =
-            !found.length &&
-            !merchant &&
-            spending.some((pot) => pot.purpose === 'GROCERIES') &&
-            spending.some((pot) => pot.purpose === 'FUN');
+          potId = possibleBill ? null : (found[0]?.id ?? merchantPot?.id ?? null);
           kind = potId ? 'EXPENSE' : 'UNKNOWN';
           reason = possibleBill
             ? classified.reason
             : found.length
               ? 'Automatically matched a saved pot or bill label.'
-              : merchantPot
-                ? classified.reason
-                : 'subtype' in classified
-                  ? classified.reason
-                  : defaultPot
-                    ? spending.some((pot) => pot.purpose === 'FUN')
-                      ? 'Automatically assigned to Fun (default spending pot).'
-                      : 'Automatically assigned to the first spending pot (default).'
-                    : 'There is no spending pot for unmatched transactions.';
+              : merchant && !merchantPot
+                ? 'No matching spending category. Choose a category.'
+                : classified.reason;
         }
+      }
+      if (kind === 'UNKNOWN') {
+        // The debit is known even when its destination pot is not.
+        kind = 'EXPENSE';
+        ambiguous = true;
       }
     }
     return {
@@ -281,7 +272,7 @@ function materialize(draft: ActivityDraft, date: string): ClassifiedTransaction 
     tx.amountOere !== null && Number.isSafeInteger(tx.amountOere) && tx.amountOere >= 0;
   const inPeriod = !!tx.date && tx.date.startsWith(month) && tx.date <= date;
   let contribution: ClassifiedTransaction['contribution'] = 'NONE';
-  if (draft.selected && expense && validAmount && inPeriod && draft.potId) {
+  if (draft.selected && expense && validAmount && inPeriod) {
     if (tx.status === 'BOOKED') contribution = 'BOOKED';
     else if (draft.kind === 'EXPENSE' && tx.status === 'PENDING') contribution = 'PENDING';
     else if (draft.kind === 'EXPENSE' && tx.status === 'UNKNOWN') contribution = 'UNCONFIRMED';
@@ -343,11 +334,22 @@ export function calculateLiveBudgetSnapshot(input: SnapshotInput) {
   DateSchema.parse(input.date);
   const month = input.date.slice(0, 7);
   const totals = calculatePlan(input.plan);
-  const defaultPot =
-    input.plan.pots.find((pot) => pot.type === 'SPENDING' && pot.purpose === 'FUN')?.id ??
-    input.plan.pots.find((pot) => pot.type === 'SPENDING')?.id ??
-    null;
-  const activity = classify(input)
+  const drafts = classify(input);
+  const reviewIds = new Set(
+    drafts
+      .filter(
+        (d) =>
+          d.selected &&
+          !d.conflictingSourceVersions &&
+          d.kind === 'EXPENSE' &&
+          !d.potId &&
+          d.transaction.status !== 'CANCELLED' &&
+          d.transaction.date &&
+          d.transaction.date <= input.date,
+      )
+      .map((d) => d.transaction.id),
+  );
+  const activity = drafts
     .map((draft) => materialize(draft, input.date))
     .sort(
       (left, right) =>
@@ -423,16 +425,39 @@ export function calculateLiveBudgetSnapshot(input: SnapshotInput) {
     .map((pot) => ({ potId: pot.id, numbers: numbersFor(pot.id) }));
   const overallLimitations = [...new Set(pots.flatMap((pot) => pot.numbers.limitations))];
   if (!pots.length) overallLimitations.push('No spending pots have been created.');
+  const unassigned = activity.filter(
+    (item) => item.kind === 'EXPENSE' && item.potId === null && item.contribution !== 'NONE',
+  );
+  if (unassigned.length)
+    overallLimitations.push(
+      'Uncategorized purchases are included in total spending or commitments, but not in individual pots.',
+    );
   const total = (
     field:
       'allocationOere' | 'recordedSpendingOere' | 'pendingSpendingOere' | 'unconfirmedSpendingOere',
-  ) => exact(pots.reduce((sum, pot) => sum + money(pot.numbers[field]), 0n));
+  ) => {
+    const assigned = pots.reduce((sum, pot) => sum + money(pot.numbers[field]), 0n);
+    if (field === 'allocationOere') return exact(assigned);
+    const contribution =
+      field === 'recordedSpendingOere'
+        ? 'BOOKED'
+        : field === 'pendingSpendingOere'
+          ? 'PENDING'
+          : 'UNCONFIRMED';
+    return exact(
+      unassigned.reduce(
+        (sum, item) => (item.contribution === contribution ? sum + signedAmount(item) : sum),
+        assigned,
+      ),
+    );
+  };
 
   return {
     activity,
+    uncategorized: activity.filter((item) => reviewIds.has(item.transaction.id)),
     pots,
     fixedExpenses,
-    defaultSpendingPotId: defaultPot,
+    defaultSpendingPotId: null,
     retainedCorrectionCount: input.corrections.filter(
       (correction) => !activity.some((item) => item.transaction.id === correction.transactionId),
     ).length,
