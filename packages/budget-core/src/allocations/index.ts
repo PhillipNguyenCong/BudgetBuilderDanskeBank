@@ -1,4 +1,10 @@
-import type { BudgetPlan, BudgetTotals, BillFrequency } from '@budget-builder/contracts';
+import type {
+  DraftEstimates,
+  BudgetPreference,
+  BudgetPlan,
+  BudgetTotals,
+  BillFrequency,
+} from '@budget-builder/contracts';
 export { estimatedSavingsRollover } from './savings-rollover.js';
 export { inferCarExpenseKind, isVariableCarCost } from './car-expenses.js';
 export { monthlySpendingPace, plannedDailyDkk, plannedWeeklyDkk } from './spending-period.js';
@@ -26,6 +32,8 @@ export function monthlyBillAllocation(
   return Number((BigInt(amountOere) + divisor - 1n) / divisor);
 }
 function total(values: number[]): number {
+  if (values.some((value) => !Number.isSafeInteger(value) || value < 0))
+    throw new AllocationError('AMOUNT_OVERFLOW');
   const result = values.reduce((sum, v) => sum + BigInt(v), 0n);
   if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new AllocationError('AMOUNT_OVERFLOW');
   return Number(result);
@@ -55,10 +63,17 @@ export class AutoAllocationError extends Error {
   }
 }
 
+const guides = {
+  Saving: { fun: 20n, tight: 0n, split: '50/20/30', highBills: '85/0/15' },
+  Balanced: { fun: 30n, tight: 5n, split: '50/30/20', highBills: '85/5/10' },
+  Spending: { fun: 40n, tight: 10n, split: '50/40/10', highBills: '85/10/5' },
+} as const;
+
 /** Allocate a complete take-home income; source bill payments are never changed. */
 export function allocateAutoBudget(
   incomeOere: number,
   bills: readonly { amountOere: number; frequency?: BillFrequency | undefined }[],
+  preference: BudgetPreference = 'Balanced',
 ) {
   if (!Number.isSafeInteger(incomeOere) || incomeOere <= 0)
     throw new AutoAllocationError('INVALID_INCOME');
@@ -69,9 +84,10 @@ export function allocateAutoBudget(
   const fallback = BigInt(fixedExpensesOere) * 100n > income * 50n;
   const needsOere = Number((income * (fallback ? 85n : 50n)) / 100n);
   if (fixedExpensesOere > needsOere) throw new AutoAllocationError('BILLS_EXCEED_CAPACITY');
-  const funOere = Number((income * (fallback ? 5n : 30n)) / 100n);
+  const guide = guides[preference];
+  const funOere = Number((income * (fallback ? guide.tight : guide.fun)) / 100n);
   return {
-    split: fallback ? ('85/5/10' as const) : ('50/30/20' as const),
+    split: fallback ? guide.highBills : guide.split,
     incomeOere,
     fixedExpensesOere,
     groceriesOere: needsOere - fixedExpensesOere,
@@ -80,30 +96,137 @@ export function allocateAutoBudget(
   };
 }
 
+function discretionaryShare(amount: bigint, preference: BudgetPreference) {
+  return preference === 'Saving' ? 0n : preference === 'Balanced' ? amount / 2n : amount;
+}
+
+/** Interpolate the savings share between policy thresholds, in integer øre. */
+function adaptiveSavings(income: bigint, needs: bigint, preference: BudgetPreference) {
+  const used = needs * 100n;
+  if (used <= income * 50n) {
+    const surplus = income / 2n - needs;
+    return income - needs - (income * 30n) / 100n - discretionaryShare(surplus, preference);
+  }
+  if (used >= income * 95n) return 0n;
+  const tightRate = preference === 'Saving' ? 750n : preference === 'Balanced' ? 375n : 0n;
+  const [start, from, to] =
+    used < income * 65n
+      ? ([50n, 2000n, 1000n] as const)
+      : used < income * 80n
+        ? ([65n, 1000n, tightRate] as const)
+        : ([80n, tightRate, 0n] as const);
+  const distance = used - income * start;
+  const target = (income * 15n * from - distance * (from - to)) / 150000n;
+  const rounded = start === 80n ? (target / 1000n) * 1000n : target;
+  // Protect a flexible allowance for small incomes, fading out by 10,000 DKK.
+  const floor = income <= 800000n ? 200000n : income < 1000000n ? 1000000n - income : 0n;
+  const capacity = income - needs - floor;
+  return capacity < 0n ? 0n : capacity < rounded ? capacity : rounded;
+}
+
 export function allocateFromSpendingHistory(
   incomeOere: number,
   bills: readonly { amountOere: number; frequency?: BillFrequency | undefined }[],
   history: { groceriesOere: number; transportationOere?: number; funOere: number },
+  preference: BudgetPreference = 'Balanced',
+  extraIncomeOere = 0,
 ) {
   if (!Number.isSafeInteger(incomeOere) || incomeOere <= 0)
     throw new AutoAllocationError('INVALID_INCOME');
+  const fullIncome = total([incomeOere, extraIncomeOere]);
   const fixedExpensesOere = total(
     bills.map((bill) => monthlyBillAllocation(bill.amountOere, bill.frequency)),
   );
-  const available = incomeOere - fixedExpensesOere;
-  if (available < 0) return { shortfallOere: -available } as const;
-  const groceriesOere = Math.min(available, history.groceriesOere);
-  const transportationOere = Math.min(available - groceriesOere, history.transportationOere ?? 0);
-  const funOere = Math.min(available - groceriesOere - transportationOere, history.funOere);
+  const needs = total([fixedExpensesOere, history.groceriesOere, history.transportationOere ?? 0]);
+  if (needs > fullIncome) return { shortfallOere: needs - fullIncome } as const;
+  const baseline = BigInt(Math.max(incomeOere, needs));
+  const extra = BigInt(fullIncome) - baseline;
+  const savingsOere = Number(
+    adaptiveSavings(baseline, BigInt(needs), preference) +
+      extra -
+      discretionaryShare(extra, preference),
+  );
   return {
     split: 'HISTORY',
-    incomeOere,
+    incomeOere: fullIncome,
     fixedExpensesOere,
-    groceriesOere,
-    funOere,
-    ...(history.transportationOere !== undefined ? { transportationOere } : {}),
-    savingsOere: available - groceriesOere - transportationOere - funOere,
+    groceriesOere: history.groceriesOere,
+    ...(history.transportationOere !== undefined
+      ? { transportationOere: history.transportationOere }
+      : {}),
+    funOere: fullIncome - needs - savingsOere,
+    savingsOere,
   } as const;
+}
+
+export function allocateAccountDraft(
+  income: number,
+  bills: Parameters<typeof allocateFromSpendingHistory>[1],
+  observed: Parameters<typeof allocateFromSpendingHistory>[2] | undefined,
+  preference: BudgetPreference = 'Balanced',
+  estimates: DraftEstimates = {},
+) {
+  const extra = estimates.extraIncomeOere ?? 0;
+  if (!Number.isSafeInteger(income + extra)) return { error: 'AMOUNT_OVERFLOW' } as const;
+  const fixed = bills.reduce(
+    (sum, bill) => sum + BigInt(monthlyBillAllocation(bill.amountOere, bill.frequency)),
+    0n,
+  );
+  if (fixed > BigInt(income + extra)) return { error: 'BILLS_EXCEED_INCOME' } as const;
+  const groceries = estimates.groceriesOere ?? observed?.groceriesOere;
+  const transportation = estimates.transportationOere ?? observed?.transportationOere;
+  if (fixed * 2n >= BigInt(income) && (groceries === undefined || transportation === undefined))
+    return { error: 'MISSING_ESSENTIALS' } as const;
+  if (fixed + BigInt(groceries ?? 0) + BigInt(transportation ?? 0) > BigInt(income + extra))
+    return { error: 'ESSENTIALS_EXCEED_INCOME' } as const;
+  const plan = allocateFromSpendingHistory(
+    income,
+    bills,
+    {
+      groceriesOere:
+        groceries ?? Math.max(0, Math.floor(income / 2) - Number(fixed) - (transportation ?? 0)),
+      transportationOere: transportation ?? 0,
+      funOere: observed?.funOere ?? 0,
+    },
+    preference,
+    extra,
+  );
+  if ('shortfallOere' in plan) return { error: 'ESSENTIALS_EXCEED_INCOME' } as const;
+  return plan;
+}
+
+/** Legacy offline setup has no observed groceries. Reserve only the uncommitted balance. */
+export function allocateBillsFirst(
+  income: number,
+  bills: Parameters<typeof allocateFromSpendingHistory>[1],
+) {
+  const fixed = total(bills.map((bill) => monthlyBillAllocation(bill.amountOere, bill.frequency)));
+  return allocateFromSpendingHistory(income, bills, {
+    groceriesOere: Math.max(0, income - fixed),
+    funOere: 0,
+  });
+}
+
+export function draftGuidance(plan: BudgetPlan) {
+  const totals = calculatePlan(plan);
+  const income = BigInt(totals.incomeOere);
+  const needs = plan.pots.reduce(
+    (sum, pot, index) =>
+      pot.type === 'FIXED_EXPENSE' ||
+      (pot.type === 'SPENDING' && (pot.purpose === 'GROCERIES' || pot.purpose === 'TRANSPORTATION'))
+        ? sum + BigInt(totals.pots[index]!.allocationOere)
+        : sum,
+    0n,
+  );
+  if (plan.income.rows.some((row) => row.id === 'extra-pay'))
+    return 'Extra pay covers essential costs first. Your preference applies to the remainder.';
+  if (needs * 100n >= income * 95n)
+    return 'Essentials leave little room. The remaining balance is available for spending.';
+  if (needs * 100n >= income * 80n)
+    return 'Essentials use most of your income. We kept savings low to leave spending money.';
+  if (needs * 2n > income)
+    return 'Essentials exceed 50% of income, so we reduced the savings target.';
+  return 'Your preference determines where any surplus goes.';
 }
 
 export type DraftAmount = number | null | 'invalid';

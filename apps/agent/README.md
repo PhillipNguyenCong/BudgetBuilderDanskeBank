@@ -10,23 +10,38 @@ Use the repository's supported Node version, Python 3.13 and Ollama. Run from th
 python3.13 -m venv apps/agent/.venv
 apps/agent/.venv/bin/python -m pip install -r apps/agent/requirements.txt
 npm run build
+```
+
+**Terminal 1 — start Ollama**
+
+```sh
 npm run dev:agent
 ```
 
-Keep Ollama running. In another terminal, pull the model once and run the synthetic demo backend.
+**Terminal 2 — pull the model and start the synthetic backend**
+
+Keep Ollama running. The backend starts the Python worker on demand.
 
 ```sh
-ollama pull qwen2.5:1.5b
-BANK_DATA_FILE='' BUDGET_STORAGE=memory PORT=3001 npm run dev:backend
+ollama pull qwen2.5:1.5b &&
+  BANK_DATA_FILE='' BUDGET_STORAGE=memory BUDGET_AGENT=local PORT=3001 npm run dev:backend
 ```
 
-In a third terminal run `EXPO_PUBLIC_API_URL=http://127.0.0.1:3001 npm run dev:mobile` for the iOS simulator. On a device, use the backend's LAN address as described in the [mobile guide](../mobile/README.md). Never expose Ollama to the LAN.
+**Terminal 3 — start the mobile app**
 
-Open **Create budget**, choose an available account and inspect the proposal. Type a name and choose **Use suggested amounts** to fill the draft. Only the normal confirmation saves it. After creation on December 1, use **More → Demo timeline → Next day** three times. Return to Budget and open **Notifications** to review the cinema purchase.
+```sh
+EXPO_PUBLIC_API_URL=http://127.0.0.1:3001 npm run dev:mobile
+```
+
+Press **i** to open the iOS simulator. On a device, use the backend's LAN address as described in the [mobile guide](../mobile/README.md). Never expose Ollama to the LAN.
+
+The built-in demo has twelve complete months (December 2025 through November 2026) of synthetic rent, insurance, groceries, fuel, fares and leisure spending. The worker can help recognize labels such as Atlas Bowling, while ambiguous person-to-person payments remain available for review.
+
+Open **Create budget**, choose an available account and tap **Auto Budget**. Choose a budget preference and tap **Fill budget**. Adjust the amounts as needed, tap **Next** to review, then tap **Create budget** to save and open the overview. Starting on December 1, use **More → Demo timeline → Next day** four times to reach December 5. Return to Budget and open **Notifications** to review the 200 DKK MobilePay purchase. Choose a pot and save to update the count and spending totals.
 
 ## Configuration and limits
 
-- The synthetic runtime requests local inference by default. File-backed demos use rules unless you explicitly set `BUDGET_AGENT=local` for approved demo data. Set `BUDGET_AGENT=off` to disable inference. The existing Auto Budget and optional merchant-model experiment remain independent.
+- The synthetic runtime requests local inference by default. File-backed demos use rules unless you explicitly set `BUDGET_AGENT=local` for approved demo data. Set `BUDGET_AGENT=off` to disable inference. Auto Budget uses rules-based evidence when the local worker is unavailable.
 - Each worker receives up to 24 distinct labels, each at most 80 characters. Sessions are isolated per label. Labels may contain names, so keep the input synthetic or approved. Do not enable cloud fallback, tracing or payload logging.
 - One local run can execute at a time. Busy, missing, invalid, timed-out (35 s) or cancelled inference yields no model classifications. Unprocessed purchases stay in review. Only categories corroborated by merchant-type words can enter the draft or be displayed as hints.
 - This is a local development feature. No hosted Python runtime, model deployment or database migration is included.

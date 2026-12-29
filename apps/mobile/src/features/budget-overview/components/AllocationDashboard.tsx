@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { formatDkk, WidgetIcon, widgetColor } from '../../budget-shared';
-import { dailyGuide, plannedSpendingGuide, weeklyGuide } from './spendingGuide';
+import { compactWeeklyGuide, dailyGuide, plannedSpendingGuide, weeklyGuide } from './spendingGuide';
 import { isHistorical } from './budgetMonth';
 import { spendingShareLeft } from './spendingShare';
 
@@ -70,6 +70,10 @@ export function AllocationDashboard({
               : planned?.text;
           const guideFirst = purpose !== undefined && period !== undefined;
           const headline = guideFirst ? period : value;
+          const displayHeadline =
+            guideFirst && !daily && summary && !historical && numbers && summary.daysRemaining > 1
+              ? compactWeeklyGuide(numbers.weeklyGuideDkk, summary.daysRemaining)
+              : headline;
           const planLabel = guideFirst ? planned?.label : undefined;
           const supporting = guideFirst
             ? value
@@ -109,7 +113,7 @@ export function AllocationDashboard({
                 <AppText variant="label">{name}</AppText>
                 {planLabel ? <AppText variant="small">{planLabel}</AppText> : null}
                 <AppText variant={historical ? 'body' : 'heading'} style={styles.value}>
-                  {headline}
+                  {displayHeadline}
                 </AppText>
                 {supporting ? <AppText variant="small">{supporting}</AppText> : null}
                 {provisional ? <AppText variant="small">{provisional}</AppText> : null}

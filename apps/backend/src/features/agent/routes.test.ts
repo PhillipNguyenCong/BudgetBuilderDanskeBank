@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { AgentEventSchema, createBudgetExample } from '@budget-builder/contracts';
+import { AgentEventSchema, BudgetPlanSchema, createBudgetExample } from '@budget-builder/contracts';
 import { createApp } from '../../app.js';
+import { createLocalRuntime } from '../../runtime.js';
 import { MemoryBudgetRepository } from '../budgets/memory-repository.js';
 import { JsonBankDataProvider } from '../../infrastructure/banking/json-bank-data-provider.js';
 import { demoData } from '../../infrastructure/banking/demo-data.js';
 import { classifyLabels } from '../../infrastructure/local-agent.js';
 
-function setup() {
+function setup({ missingIncome = false, modelFails = false } = {}) {
   let owner = 'demo-user';
   const calls: string[][] = [];
   const bank = new JsonBankDataProvider({
@@ -21,7 +22,7 @@ function setup() {
       transactions: {
         isSuccess: true,
         items: [
-          demoData.transactions.items[0],
+          ...(missingIncome ? [] : [demoData.transactions.items[0]]),
           ...['2026-08-22', '2026-09-01'].map((bookedOn, i) => ({
             id: 'purchase-' + i,
             bookedOn,
@@ -41,6 +42,7 @@ function setup() {
     clock: () => new Date('2026-09-01T10:00:00Z'),
     classifier: async (labels) => {
       calls.push(labels);
+      if (modelFails) throw new Error('Local worker unavailable');
       return labels.map(() => 'FUN');
     },
   });
@@ -85,8 +87,8 @@ test('US-04: scoped, read-only proposal with minimized agent inputs and exact to
     incomeOere: 2400000,
     fixedExpensesOere: 0,
     groceriesOere: 0,
-    funOere: 12500,
-    savingsOere: 2387500,
+    funOere: 1320000,
+    savingsOere: 1080000,
   });
   assert.deepEqual((await request(app).get('/api/v1/budgets')).body.items, []);
   switchOwner();
@@ -169,5 +171,175 @@ test('US-10: unsupported, ambiguous and contradictory classifications stay in re
       ['cafe', 'FUN'],
       ['supermarket', 'GROCERIES'],
     ],
+  );
+});
+
+test('US-03/04: Auto Budget generates a scoped draft without saving', async () => {
+  const { app, calls, switchOwner } = setup();
+  const api = request(app);
+  const path = '/api/v1/budgets/auto-draft';
+  const input = { accountId: 'demo-account' };
+  await api
+    .post(path)
+    .send({ ...input, ownerId: 'demo-user' })
+    .expect(400);
+  const draft = BudgetPlanSchema.parse((await api.post(path).send(input).expect(200)).body);
+  assert.ok(calls.length);
+  assert.equal(
+    draft.pots.find((pot) => pot.type === 'SPENDING' && pot.purpose === 'FUN')?.rows[0]?.amountOere,
+    1320000,
+  );
+  assert.equal(draft.autoBudgetBasis, 'PROVISIONAL');
+  await api
+    .post(path)
+    .send({ ...input, preference: 'Other' })
+    .expect(400);
+  const spending = BudgetPlanSchema.parse(
+    (
+      await api
+        .post(path)
+        .send({ ...input, preference: 'Spending' })
+        .expect(200)
+    ).body,
+  );
+  assert.equal(spending.pots.find((p) => p.id === 'spending')?.rows[0]?.amountOere, 1920000);
+  assert.deepEqual((await api.get('/api/v1/budgets')).body.items, []);
+  const budget = await api
+    .post('/api/v1/budgets')
+    .send({ ...input, plan: draft })
+    .expect(201);
+  assert.equal(budget.body.totals.unallocatedOere, 0);
+  switchOwner();
+  await api.post(path).send(input).expect(404);
+});
+
+test('US-04: unavailable model falls back and missing income leaves no saved budget', async () => {
+  const input = { accountId: 'demo-account' };
+  const path = '/api/v1/budgets/auto-draft';
+  const fallback = await request(setup({ modelFails: true }).app)
+    .post(path)
+    .send(input)
+    .expect(200);
+  assert.equal(fallback.body.autoBudgetBasis, 'PROVISIONAL');
+  const missing = request(setup({ missingIncome: true }).app);
+  const result = await missing.post(path).send(input).expect(422);
+  assert.equal(result.body.error.code, 'NO_RELIABLE_INCOME');
+  assert.deepEqual((await missing.get('/api/v1/budgets')).body.items, []);
+});
+
+test('US-06: synthetic MobilePay debit changes the notification count from zero to one and back', async () => {
+  const api = request(createLocalRuntime({ BUDGET_AGENT: 'off', BILL_MODEL_FILE: 'off' }));
+  const accountId = 'demo-account';
+  const plan = (await api.post('/api/v1/budgets/auto-draft').send({ accountId }).expect(200)).body;
+  const saved = (await api.post('/api/v1/budgets').send({ accountId, plan }).expect(201)).body;
+  const path = '/api/v1/budgets/' + saved.id;
+  const summary = async () => (await api.get(path + '/spending').expect(200)).body;
+  const queue = async () =>
+    (await api.get(path + '/activity?review=uncategorized').expect(200)).body;
+  const next = () => api.post('/api/v1/demo/timeline').send({ action: 'next' }).expect(200);
+  const assign = (id: string, potId: string, expectedRevision: number) =>
+    api
+      .put(path + '/transactions/' + id + '/correction')
+      .send({
+        expectedRevision,
+        expectedBudgetRevision: saved.revision,
+        decision: { kind: 'EXPENSE', potId },
+      })
+      .expect(200);
+
+  assert.equal((await summary()).uncategorizedCount, 0);
+  await next();
+  await next();
+  await next();
+  const cinema = (await queue()).items[0];
+  assert.equal(cinema.transaction.text, 'Cinema');
+  await assign(cinema.transaction.id, 'spending', cinema.correctionRevision);
+  assert.equal((await summary()).uncategorizedCount, 0);
+
+  await next();
+  const pending = await summary();
+  assert.equal(pending.uncategorizedCount, 1);
+  const mobilePay = (await queue()).items[0];
+  assert.equal(mobilePay.transaction.text, 'MobilePay · Mikkel');
+  assert.equal(mobilePay.transaction.amountOere, 20000);
+  await assign(mobilePay.transaction.id, 'groceries', mobilePay.correctionRevision);
+  const resolved = await summary();
+  assert.equal(resolved.uncategorizedCount, 0);
+  assert.equal(resolved.overall.recordedSpendingOere, pending.overall.recordedSpendingOere);
+  const groceries = (result: typeof resolved) =>
+    result.pots.find((pot: { potId: string }) => pot.potId === 'groceries').numbers
+      .recordedSpendingOere;
+  assert.equal(groceries(resolved) - groceries(pending), 20000);
+});
+
+test('US-03/04: December demo uses a full year of completed months for the editable draft', async () => {
+  const api = request(createLocalRuntime({ BUDGET_AGENT: 'off', BILL_MODEL_FILE: 'off' }));
+  const proposal = snapshot(
+    (await api.post('/api/v1/accounts/demo-account/budget-suggestions').send({}).expect(200)).text,
+  );
+  assert.ok(proposal.kind === 'budget');
+  const history = proposal.evidence.spendingHistory;
+  assert.equal(history?.completeMonths, 12);
+  assert.equal(history?.from, '2025-12-01');
+  assert.equal(history?.to, '2026-11-30');
+  const draft = BudgetPlanSchema.parse(
+    (await api.post('/api/v1/budgets/auto-draft').send({ accountId: 'demo-account' }).expect(200))
+      .body,
+  );
+  assert.equal(draft.autoBudgetBasis, 'HISTORY');
+  assert.equal(draft.pots.find((p) => p.id === 'groceries')?.rows[0]?.amountOere, 326000);
+  assert.equal(draft.pots.find((p) => p.id === 'transportation')?.rows[0]?.amountOere, 89000);
+});
+
+test('US-04: SU and variable pay use a conservative baseline and require missing essentials', async () => {
+  const bank = new JsonBankDataProvider({
+    load: async () => ({
+      ...demoData,
+      transactions: {
+        isSuccess: true,
+        items: ['07', '08'].flatMap((month) =>
+          [
+            ['SU', 6300],
+            ['Salary', month === '07' ? 3000 : 4000],
+            ['Husleje', -6000],
+          ].map(([label, amount]) => ({
+            id: month + label,
+            originalTransactionText: label,
+            bookedOn: '2026-' + month + '-20',
+            direction: Number(amount) > 0 ? 'CREDIT' : 'DEBIT',
+            status: 'BOOKED',
+            amount: { value: amount, currency: 'DKK' },
+          })),
+        ),
+      },
+      payments: { isSuccess: true, items: [] },
+    }),
+  });
+  const api = request(
+    createApp({
+      identity: () => ({ userId: 'demo-user' }),
+      bank,
+      budgets: new MemoryBudgetRepository(),
+      clock: () => new Date('2026-09-01T10:00:00Z'),
+    }),
+  );
+  const draft = (estimates: object) =>
+    api.post('/api/v1/budgets/auto-draft').send({ accountId: 'demo-account', estimates });
+  assert.equal((await draft({}).expect(422)).body.error.code, 'MISSING_ESSENTIALS');
+  const needs = { groceriesOere: 220000, transportationOere: 30000 };
+  const base = BudgetPlanSchema.parse((await draft(needs).expect(200)).body);
+  assert.deepEqual(
+    base.income.rows.map((row) => row.amountOere),
+    [300000, 630000],
+  );
+  assert.equal(base.pots.find((p) => p.id === 'savings')?.rows[0]?.amountOere, 8000);
+  const extra = BudgetPlanSchema.parse(
+    (await draft({ ...needs, extraIncomeOere: 100000 }).expect(200)).body,
+  );
+  assert.equal(extra.pots.find((p) => p.id === 'savings')?.rows[0]?.amountOere, 58000);
+  await draft({ extraIncomeOere: -1 }).expect(400);
+  assert.equal(
+    (await draft({ ...needs, groceriesOere: 400000 }).expect(422)).body.error.code,
+    'ESSENTIALS_EXCEED_INCOME',
   );
 });

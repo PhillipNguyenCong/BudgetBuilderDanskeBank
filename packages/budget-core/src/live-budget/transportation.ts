@@ -25,7 +25,7 @@ export function variableTransportation(tx: Merchant) {
     )
   )
     return false;
-  return / (dsb|db bahn|deutsche bahn|sj ab|rejsekort|rejsebillet|uber|taxi|taxa|easypark|parkman|parking|parkering|benzin|diesel|fuel|tankning) /.test(
+  return / (dsb|db bahn|deutsche bahn|sj ab|rejsekort|rejsebillet|uber|taxi|taxa|easypark|parkman|parking|parkering|benzin|diesel|fuel|tankning|gasoline|petrol|gas station|fuel station|tankstation|ev charging|ladepunkt|ladestation|opladning af elbil) /.test(
     label,
   );
 }

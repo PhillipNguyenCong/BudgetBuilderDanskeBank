@@ -1,5 +1,7 @@
-import type { SpendingSummary } from '@budget-builder/contracts';
-import { useRef, useState, type ComponentRef } from 'react';
+import { SavedBudgetModal } from '../components/SavedBudgetModal';
+import { Button } from '../../../foundation/components/Button';
+import type { ClassifiedTransaction, SpendingSummary } from '@budget-builder/contracts';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../../foundation/components/AppText';
@@ -13,60 +15,73 @@ export function CategoryNotifications({
   refreshing,
   refreshFailed,
 }: {
-  summary: SpendingSummary;
+  summary: SpendingSummary | undefined;
   refresh: () => void;
   refreshing: boolean;
   refreshFailed: boolean;
 }) {
-  const count = summary.uncategorizedCount ?? 0;
+  const count = summary ? (summary.uncategorizedCount ?? 0) : undefined;
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [savedVersion, setSavedVersion] = useState<string>();
-  const waiting = savedVersion === summary.snapshotVersion;
+  const [current, setCurrent] = useState<{
+    item: ClassifiedTransaction;
+    summary: SpendingSummary;
+  }>();
+  const waiting = savedVersion !== undefined && savedVersion === summary?.snapshotVersion;
   const queue = useBudgetActivity(
-    summary.budget.id,
+    summary?.budget.id,
     undefined,
-    summary.month,
-    summary.snapshotVersion,
-    open && !waiting,
+    summary?.month,
+    summary?.snapshotVersion,
+    open && !waiting && !!count,
     undefined,
     { review: 'uncategorized' },
   );
-  const item = queue.items[index];
-  const failed = refreshFailed || queue.error || (open && !waiting && !queue.loading && !item);
+  const candidate = queue.items[index];
+  useEffect(() => {
+    if (open && !waiting && !current && count && candidate && summary && !queue.loading)
+      setCurrent({ item: candidate, summary });
+  }, [candidate, count, current, open, queue.loading, summary, waiting]);
+  const item = current?.item;
+  const failed =
+    refreshFailed ||
+    queue.error ||
+    (open && !!count && !waiting && !queue.loading && !item && !candidate);
   const message =
-    count === 1 ? '1 transaction needs a category' : count + ' transactions need a category';
+    count === undefined
+      ? refreshFailed
+        ? 'Count unavailable'
+        : 'Loading notification count…'
+      : count === 1
+        ? '1 transaction needs a category'
+        : count + ' transactions need a category';
   function restoreFocus() {
     if (trigger.current) AccessibilityInfo.sendAccessibilityEvent(trigger.current, 'focus');
   }
   function close() {
+    setCurrent(undefined);
     setOpen(false);
     setIndex(0);
   }
   function skip() {
-    if (index + 1 >= count) {
+    if (index + 1 >= (count ?? 0)) {
       close();
       requestAnimationFrame(restoreFocus);
     } else {
       if (index + 1 >= queue.items.length) queue.more();
+      setCurrent(undefined);
       setIndex(index + 1);
     }
   }
-  const action = refreshing
-    ? 'Refreshing…'
-    : failed
-      ? 'Retry review'
-      : open && queue.loading
-        ? 'Loading transactions…'
-        : 'Review transactions';
   return (
     <>
       <Pressable
         ref={trigger}
         accessibilityRole="button"
-        accessibilityLabel={'Notifications. ' + message + '. ' + action}
-        disabled={refreshing || (open && queue.loading && !failed)}
+        accessibilityLabel={'Notifications. ' + message}
+        accessibilityState={{ busy: count === undefined && refreshing }}
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
         onPress={() => {
           if (failed) {
@@ -91,18 +106,16 @@ export function CategoryNotifications({
             <Path d="M5 10a7 7 0 0 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.5 2.5 0 0 0 4 0" />
           </Svg>
         </View>
-        <View style={styles.content}>
-          <AppText variant="label">Notifications</AppText>
-          <AppText variant="small" accessibilityLiveRegion="polite">
-            {message}
-          </AppText>
-          {failed ? (
-            <AppText accessibilityRole="alert" variant="small">
-              Could not refresh categories.
-            </AppText>
-          ) : null}
-          <AppText variant="label" style={styles.link}>
-            {action}
+        <AppText variant="label" style={styles.title}>
+          Notifications
+        </AppText>
+        <View
+          style={[styles.badge, count ? styles.unread : undefined]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <AppText variant="small" style={count ? styles.unreadText : styles.badgeText}>
+            {count ?? '—'}
           </AppText>
         </View>
         <Svg width={18} height={18} viewBox="0 0 18 18">
@@ -116,21 +129,52 @@ export function CategoryNotifications({
           />
         </Svg>
       </Pressable>
-      {open && !waiting && !failed && item ? (
+      {open && current && item ? (
         <TransactionCorrection
           key={item.transaction.id}
-          budget={summary.budget}
+          budget={current.summary.budget}
           initial={item}
-          review={{ count, skip, month: summary.month, version: summary.snapshotVersion }}
+          review={{
+            count: count ?? 0,
+            skip,
+            month: current.summary.month,
+            version: current.summary.snapshotVersion,
+          }}
           onClose={close}
           onRestoreFocus={restoreFocus}
           onSaved={() => {
-            setSavedVersion(summary.snapshotVersion);
+            setSavedVersion(summary?.snapshotVersion);
+            setCurrent(undefined);
             setIndex(0);
-            if (count === 1) close();
             refresh();
           }}
         />
+      ) : open ? (
+        <SavedBudgetModal title="Notifications" onClose={close} onRestoreFocus={restoreFocus}>
+          <AppText accessibilityLiveRegion="polite">
+            {failed
+              ? 'Could not load notifications.'
+              : count === 0 && !waiting
+                ? 'No transactions to categorize'
+                : 'Loading transactions…'}
+          </AppText>
+          {failed ? (
+            <Button
+              label="Retry"
+              onPress={() => {
+                refresh();
+                queue.reload();
+              }}
+            />
+          ) : null}
+          <Button
+            label="Close"
+            onPress={() => {
+              close();
+              requestAnimationFrame(restoreFocus);
+            }}
+          />
+        </SavedBudgetModal>
       ) : null}
     </>
   );
@@ -141,20 +185,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.medium,
-    padding: spacing.large,
-    borderRadius: 18,
-    backgroundColor: colors.tint,
-  },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    minHeight: 48,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
+    borderRadius: 14,
     backgroundColor: colors.white,
+  },
+  icon: { justifyContent: 'center' },
+  title: { flex: 1 },
+  badge: {
+    minWidth: 26,
+    minHeight: 24,
+    paddingHorizontal: spacing.small,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
+    borderRadius: 12,
+    backgroundColor: colors.tint,
   },
-  content: { flex: 1 },
-  link: { color: colors.blue, marginTop: spacing.small },
-  pressed: { opacity: 0.75 },
+  badgeText: { color: colors.blue, fontVariant: ['tabular-nums'] },
+  unread: { backgroundColor: colors.blue },
+  unreadText: { color: colors.white, fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.8 },
 });

@@ -1706,6 +1706,113 @@
         }
       }
     },
+    "/api/v1/budgets/auto-draft": {
+      "post": {
+        "operationId": "generateBudgetDraft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoBudgetDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Editable budget draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account in use or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Over-allocation or monetary overflow",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Safe internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bank data unavailable; no fallback dataset is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/budgets": {
       "get": {
         "operationId": "listBudgets",
@@ -3986,6 +4093,13 @@
                 "minLength": 1,
                 "maxLength": 100
               },
+              "autoBudgetBasis": {
+                "type": "string",
+                "enum": [
+                  "HISTORY",
+                  "PROVISIONAL"
+                ]
+              },
               "income": {
                 "type": "object",
                 "properties": {
@@ -4753,6 +4867,49 @@
         ],
         "additionalProperties": false
       },
+      "AutoBudgetDraft": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "preference": {
+            "type": "string",
+            "enum": [
+              "Saving",
+              "Balanced",
+              "Spending"
+            ]
+          },
+          "estimates": {
+            "type": "object",
+            "properties": {
+              "groceriesOere": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "transportationOere": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extraIncomeOere": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "accountId"
+        ],
+        "additionalProperties": false
+      },
       "UpdateBudget": {
         "type": "object",
         "properties": {
@@ -4768,6 +4925,13 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 100
+              },
+              "autoBudgetBasis": {
+                "type": "string",
+                "enum": [
+                  "HISTORY",
+                  "PROVISIONAL"
+                ]
               },
               "income": {
                 "type": "object",
@@ -5571,6 +5735,13 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 100
+              },
+              "autoBudgetBasis": {
+                "type": "string",
+                "enum": [
+                  "HISTORY",
+                  "PROVISIONAL"
+                ]
               },
               "income": {
                 "type": "object",
@@ -6394,6 +6565,781 @@
         ],
         "additionalProperties": false
       },
+      "BudgetPlan": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "autoBudgetBasis": {
+            "type": "string",
+            "enum": [
+              "HISTORY",
+              "PROVISIONAL"
+            ]
+          },
+          "income": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "color": {
+                "type": "string",
+                "enum": [
+                  "OCEAN",
+                  "SKY",
+                  "MINT",
+                  "LAVENDER",
+                  "SAND",
+                  "ROSE"
+                ]
+              },
+              "rows": {
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "amountOere": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "USER",
+                            "SUGGESTED"
+                          ]
+                        },
+                        "explanation": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "recordIds": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "period": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "explanation",
+                        "recordIds",
+                        "period"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "originalSuggestion": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "amountOere": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "amountOere"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "adjustedByUser": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "amountOere"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "color",
+              "rows"
+            ],
+            "additionalProperties": false
+          },
+          "pots": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "OCEAN",
+                        "SKY",
+                        "MINT",
+                        "LAVENDER",
+                        "SAND",
+                        "ROSE"
+                      ]
+                    },
+                    "rows": {
+                      "maxItems": 1000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "amountOere": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "source": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "USER",
+                                  "SUGGESTED"
+                                ]
+                              },
+                              "explanation": {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              "recordIds": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                }
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "to": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "to"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "explanation",
+                              "recordIds",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "originalSuggestion": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "amountOere": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "amountOere"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "adjustedByUser": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "amountOere"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "SPENDING"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": [
+                        "GROCERIES",
+                        "TRANSPORTATION",
+                        "FUN"
+                      ]
+                    },
+                    "rollover": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "TO_SAVINGS",
+                                "TO_NEXT_MONTH"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "targetPotId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "destination",
+                        "targetPotId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "rows",
+                    "type",
+                    "rollover"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "OCEAN",
+                        "SKY",
+                        "MINT",
+                        "LAVENDER",
+                        "SAND",
+                        "ROSE"
+                      ]
+                    },
+                    "rows": {
+                      "maxItems": 1000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "amountOere": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "source": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "USER",
+                                  "SUGGESTED"
+                                ]
+                              },
+                              "explanation": {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              "recordIds": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                }
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "to": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "to"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "explanation",
+                              "recordIds",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "originalSuggestion": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "amountOere": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "frequency": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "MONTHLY",
+                                      "QUARTERLY",
+                                      "HALF_YEARLY",
+                                      "YEARLY",
+                                      "EVERY_TWO_YEARS"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "amountOere"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "adjustedByUser": {
+                            "type": "boolean"
+                          },
+                          "subtype": {
+                            "type": "string",
+                            "enum": [
+                              "INSURANCE",
+                              "SUBSCRIPTION",
+                              "RENT",
+                              "UTILITIES",
+                              "TELECOM",
+                              "OTHER_FIXED"
+                            ]
+                          },
+                          "carExpense": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "VEHICLE_TAX",
+                                  "INSURANCE",
+                                  "FUEL",
+                                  "MAINTENANCE",
+                                  "TYRES",
+                                  "INSPECTION"
+                                ]
+                              },
+                              "basis": {
+                                "type": "string",
+                                "enum": [
+                                  "PAYMENT",
+                                  "MONTHLY_RESERVE"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "basis"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "suggestionConfidence": {
+                            "type": "string",
+                            "enum": [
+                              "RECURRING",
+                              "POSSIBLE"
+                            ]
+                          },
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "merchantKeys": {
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              }
+                            },
+                            "required": [
+                              "merchantKeys"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "frequency": {
+                            "type": "string",
+                            "enum": [
+                              "MONTHLY",
+                              "QUARTERLY",
+                              "HALF_YEARLY",
+                              "YEARLY",
+                              "EVERY_TWO_YEARS"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "amountOere"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "FIXED_EXPENSE"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "rows",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "OCEAN",
+                        "SKY",
+                        "MINT",
+                        "LAVENDER",
+                        "SAND",
+                        "ROSE"
+                      ]
+                    },
+                    "rows": {
+                      "maxItems": 1000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "amountOere": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "source": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "USER",
+                                  "SUGGESTED"
+                                ]
+                              },
+                              "explanation": {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              "recordIds": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                }
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "to": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "to"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "explanation",
+                              "recordIds",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "originalSuggestion": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "amountOere": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "amountOere"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "adjustedByUser": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "amountOere"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "SAVINGS"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "rows",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "income",
+          "pots"
+        ],
+        "additionalProperties": false
+      },
       "BudgetList": {
         "type": "object",
         "properties": {
@@ -6434,6 +7380,13 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100
+                    },
+                    "autoBudgetBasis": {
+                      "type": "string",
+                      "enum": [
+                        "HISTORY",
+                        "PROVISIONAL"
+                      ]
                     },
                     "income": {
                       "type": "object",
@@ -7349,6 +8302,13 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "autoBudgetBasis": {
+                    "type": "string",
+                    "enum": [
+                      "HISTORY",
+                      "PROVISIONAL"
+                    ]
                   },
                   "income": {
                     "type": "object",

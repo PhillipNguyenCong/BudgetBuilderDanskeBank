@@ -75,35 +75,53 @@ test('US-10: invalid income, invalid bills and overflow never become guessed all
   );
 });
 
-test('US-04: history funds bills first and reduces Fun before Groceries', () => {
-  const bills = [{ amountOere: 240001, frequency: 'YEARLY' as const }];
-  const history = { groceriesOere: 30000, funOere: 40000 };
-  assert.deepEqual(allocateFromSpendingHistory(80000, bills, history), {
-    split: 'HISTORY',
-    incomeOere: 80000,
-    fixedExpensesOere: 20001,
-    groceriesOere: 30000,
-    funOere: 29999,
-    savingsOere: 0,
-  });
-  assert.deepEqual(allocateFromSpendingHistory(10000, bills, history), { shortfallOere: 10001 });
+test('US-04: adaptive savings in DKK, with essentials preserved', () => {
+  for (const [income, needs, expected] of [
+    [25000, 10000, [7500, 6250, 5000]],
+    [25000, 12500, [5000, 5000, 5000]],
+    [20000, 13000, [2000, 2000, 2000]],
+    [20000, 16000, [1500, 750, 0]],
+    [9800, 8500, [400, 200, 0]],
+    [8000, 6000, [0, 0, 0]],
+    [9300, 8500, [100, 80, 0]],
+    [20000, 19000, [0, 0, 0]],
+    [20000, 20000, [0, 0, 0]],
+  ] as const) {
+    for (const [index, mode] of (['Saving', 'Balanced', 'Spending'] as const).entries()) {
+      const result = allocateFromSpendingHistory(
+        income * 100,
+        [{ amountOere: (needs - 500) * 100 }],
+        { groceriesOere: 30000, transportationOere: 20000, funOere: 1 },
+        mode,
+      );
+      assert.ok('split' in result);
+      assert.equal(result.savingsOere, expected[index]! * 100);
+      assert.equal(result.funOere, (income - needs) * 100 - result.savingsOere);
+    }
+  }
 });
-
-test('US-04: transportation fits after groceries and before discretionary fun', () => {
+test('US-10: irregular bills and transport are never squeezed into an unaffordable plan', () => {
   assert.deepEqual(
-    allocateFromSpendingHistory(10000, [{ amountOere: 2000 }], {
-      groceriesOere: 3000,
-      transportationOere: 2501,
-      funOere: 4000,
+    allocateFromSpendingHistory(80000, [{ amountOere: 240001, frequency: 'YEARLY' }], {
+      groceriesOere: 50000,
+      transportationOere: 10000,
+      funOere: 0,
     }),
-    {
-      split: 'HISTORY',
-      incomeOere: 10000,
-      fixedExpensesOere: 2000,
-      groceriesOere: 3000,
-      transportationOere: 2501,
-      funOere: 2499,
-      savingsOere: 0,
-    },
+    { shortfallOere: 1 },
   );
+});
+test('US-04: odd surplus goes to savings and confirmed extra pay follows preference', () => {
+  const history = { groceriesOere: 999999, funOere: 0 };
+  for (const [mode, extra] of [
+    ['Saving', 0],
+    ['Balanced', 50000],
+    ['Spending', 100001],
+  ] as const) {
+    const base = allocateFromSpendingHistory(2000000, [], history, mode);
+    const more = allocateFromSpendingHistory(2000000, [], history, mode, 100001);
+    assert.ok('split' in base && 'split' in more);
+    assert.equal(more.funOere, base.funOere + extra);
+    assert.equal(more.funOere + more.savingsOere + more.groceriesOere, 2100001);
+    if (mode === 'Balanced') assert.equal(base.savingsOere, 400001);
+  }
 });

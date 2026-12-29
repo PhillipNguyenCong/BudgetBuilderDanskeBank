@@ -2,11 +2,51 @@
 
 A bachelor-project prototype exploring how customers can create and adjust separate budgets, understand spending changes and anticipate cash-flow shortfalls. Budget intelligence appears through forecasts, warnings and short explanations rather than a chatbot.
 
-## Local budget suggestions
+## Quick start with local AI
 
-See the [local agent setup and synthetic walkthrough](apps/agent/README.md). New drafts can use Google ADK merchant suggestions with exact budget-core calculations. Saved budgets show optional category hints in Notifications. File-backed demos require explicit local model opt-in.
+Use macOS with **Node 24.3+**, **Python 3.13**, **Ollama**, and an iOS Simulator with **Expo Go for SDK 58**. Run each command from this repository's root.
 
-## Run the demo in VS Code
+**First-time setup**
+
+```sh
+npm ci
+python3.13 -m venv apps/agent/.venv
+apps/agent/.venv/bin/python -m pip install -r apps/agent/requirements.txt
+npm run build
+```
+
+Open three terminals in the repository root and leave each process running.
+
+### Terminal 1 — Run the AI agent runtime
+
+```sh
+npm run dev:agent
+```
+
+This starts Ollama on `127.0.0.1:11434`. If Ollama is already listening there, use the running instance.
+
+### Terminal 2 — Download the model and run the backend
+
+```sh
+ollama pull qwen2.5:1.5b &&
+  BANK_DATA_FILE='' BUDGET_STORAGE=memory BUDGET_AGENT=local PORT=3001 npm run dev:backend
+```
+
+After the first successful download, you can run just the backend command. The backend launches the Python worker when the app requests AI assistance.
+
+### Terminal 3 — Run the app
+
+```sh
+EXPO_PUBLIC_API_URL=http://127.0.0.1:3001 npm run dev:mobile
+```
+
+Press **i** in the Expo terminal. In the app, go to **Budget → Create budget**, select the demo account, and tap **Auto Budget**. Choose Saving, Balanced or Spending and tap **Fill budget**. Edit the filled amounts if needed, tap **Next** to review, then **Create budget** to save. The synthetic backend keeps budgets in memory for the current run.
+
+To check the AI, run `ollama list` to confirm the model is installed and `npm run test:agent:live` to exercise the local worker. See the [agent guide](apps/agent/README.md) for the full demo and [phone setup](apps/mobile/README.md) for LAN configuration.
+
+## Run the file-backed demo in VS Code
+
+This two-terminal setup uses rules-based Auto Budget by default. For local AI with synthetic data, follow the [three-terminal quick start](#quick-start-with-local-ai).
 
 Use Node 24.3 or later. Open `BudgetBuilderDanskeBank` in VS Code and boot the iOS Simulator with Expo Go installed.
 
@@ -194,7 +234,7 @@ The backend now exposes the current demo profile at `GET /api/v1/me`, sharing it
 
 Mobile Create budget now follows account selection → widget entry → Create budget → saved-plan overview. The latest eligible main salary is prefilled and editable; spending and savings stay blank until manual entry or explicit acceptance of a proposal. The first Add bills tap discovers editable recurring bills from the selected account; clearer patterns fill an untouched bill editor and possible bills need explicit review. Suggestions are cached in the draft, preserve manual edits and never save automatically. Savings changes require explicit input/review, and optional rollover preferences are saved without executing month-end movements. Saved budgets are loaded when returning to Budget. Full AI budget generation remains deferred. See [on-demand bill discovery](docs/mobile-bill-suggestions-story.md).
 
-New budgets have Income, Fixed expenses, Groceries, Fun budget and Savings widgets. **Create Auto Budget** asks about car ownership, offers car-cost review for owners, and fills the editable draft using 50/30/20, or 85/5/10 when bills exceed 50% of take-home income. Actual bills stay unchanged and groceries receives the remaining needs allowance. Bills above 85%, incomplete data or discovery failure leave the draft unchanged. Saving still requires the separate review/Create budget action. See [auto-budget criteria](docs/mobile-auto-budget-story.md).
+Account-backed [Auto Budget](docs/one-tap-auto-budget-story.md) uses up to twelve complete months of history. Saving, Balanced and Spending adjust Fun and Savings after essentials. Cancel keeps the draft intact. Review the editable amounts before saving with **Create budget**.
 
 Auto creation asks whether the customer has a car. Yes opens four optional cost rows after bill discovery: insurance, vehicle tax, syn and tyre changes. Service sits under Other car costs. Existing costs are prefilled and unknown new costs can stay blank. Fuel and pay-as-you-go charging belong in Spending. See [car-checklist criteria](docs/mobile-car-checklist-story.md).
 

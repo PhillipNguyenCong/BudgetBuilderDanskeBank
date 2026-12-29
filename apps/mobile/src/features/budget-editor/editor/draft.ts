@@ -17,7 +17,11 @@ export type DraftWidget = Omit<BudgetPlan['income'], 'rows'> & {
   rows: DraftRow[];
   rollover?: Extract<BudgetPlan['pots'][number], { type: 'SPENDING' }>['rollover'];
 };
-export type Draft = { transportationDismissed?: boolean; name: string; widgets: DraftWidget[] };
+export type Draft = {
+  autoBudgetBasis?: BudgetPlan['autoBudgetBasis'];
+  name: string;
+  widgets: DraftWidget[];
+};
 
 export function amountText(amountOere: number): string {
   const amount = BigInt(amountOere);
@@ -42,6 +46,7 @@ export function draftRow(row: Row): DraftRow {
 export function createDraft(plan: BudgetPlan): Draft {
   return {
     name: plan.name,
+    autoBudgetBasis: plan.autoBudgetBasis,
     widgets: [{ ...plan.income, type: 'INCOME' as const }, ...plan.pots].map((widget) => ({
       ...widget,
       rows: widget.rows.map(draftRow),
@@ -63,7 +68,15 @@ export function parseAmount(
     return { amount: row.amountOere };
   if (row.confirmedAmount !== undefined && row.input === amountText(row.confirmedAmount))
     return { amount: row.confirmedAmount };
-  const text = row.input.trim();
+  return parseDkkInput(row.input);
+}
+export function parseDkkInput(
+  input: string,
+):
+  | { amount: number; error?: never }
+  | { error: string; amount?: never }
+  | { amount?: never; error?: never } {
+  const text = input.trim();
   if (!text) return {};
   if (!isAmountInput(text))
     return { error: 'Use a non-negative DKK amount with up to two decimals.' };
@@ -138,6 +151,7 @@ export function validateDraft(draft: Draft): {
   }));
   const result = BudgetPlanSchema.safeParse({
     name: draft.name,
+    ...(draft.autoBudgetBasis ? { autoBudgetBasis: draft.autoBudgetBasis } : {}),
     income: widgets[0],
     pots: widgets.slice(1),
   });

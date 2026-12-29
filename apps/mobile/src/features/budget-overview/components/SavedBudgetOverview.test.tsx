@@ -418,7 +418,7 @@ it('leads with the daily Groceries and weekly Fun figures from each pot', async 
   );
   const funRow = () => within(screen.getByRole('button', { name: 'View Spending budget details' }));
   const groceryRow = () => within(screen.getByRole('button', { name: 'View Groceries details' }));
-  expect(funRow().getByText('About 1.153 kr. for the next 7 days')).toBeVisible();
+  expect(funRow().getByText('About 1.153 kr. / 7 days')).toBeVisible();
   expect(groceryRow().getByText('About 60 kr. per day')).toBeVisible();
   expect(groceryRow().queryByText(/420 kr\./)).toBeNull();
   expect(
@@ -435,7 +435,7 @@ it('leads with the daily Groceries and weekly Fun figures from each pot', async 
       }}
     />,
   );
-  expect(funRow().getByText(/for the next 2 days$/)).toBeVisible();
+  expect(funRow().getByText(/\/ 2 days$/)).toBeVisible();
   expect(groceryRow().getByText('About 60 kr. per day')).toBeVisible();
   const finalDay = {
     ...data,

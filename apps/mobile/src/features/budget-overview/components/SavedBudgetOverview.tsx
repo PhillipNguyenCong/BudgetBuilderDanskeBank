@@ -1,4 +1,4 @@
-import { hasActivityCoverage, isHistorical } from './budgetMonth';
+import { budgetDateLabel, hasActivityCoverage, isHistorical } from './budgetMonth';
 import type { Budget } from '@budget-builder/contracts';
 import type { ComponentRef, RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -74,18 +74,11 @@ export function SavedBudgetOverview({
           centered={!historical}
         />
         {spending.status === 'ready' ? (
-          <>
-            {historical ? (
-              <HistoricalBudgetRecap summary={spending.data} hasActivity={hasActivity} />
-            ) : (
-              <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
-            )}
-            {spending.error ? (
-              <AppText accessibilityRole="alert">
-                Spending refresh failed. Showing the last loaded snapshot. {spending.error}
-              </AppText>
-            ) : null}
-          </>
+          historical ? (
+            <HistoricalBudgetRecap summary={spending.data} hasActivity={hasActivity} />
+          ) : (
+            <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
+          )
         ) : spending.status === 'loading' ? (
           <AppText>Loading spending guidance…</AppText>
         ) : (
@@ -100,16 +93,14 @@ export function SavedBudgetOverview({
         )}
         {overPlan && overPlanPot ? (
           <View style={styles.content}>
-            <AppText>
-              {overPlanPot.name} spending is{' '}
+            <AppText variant="small">
+              {overPlanPot.name} is{' '}
               {formatDkk(
                 overPlan.numbers.recordedSpendingOere -
                   overPlan.numbers.allocationOere -
                   overPlan.numbers.carriedInOere,
               )}{' '}
-              over its allowance
-              {' as of '}
-              {summary?.snapshotDate}.
+              over budget.
             </AppText>
             {onPlanSaved && overPlanPot.rows.length === 1 && budget.totals.unallocatedOere > 0 ? (
               <SuggestedPotEdit
@@ -133,11 +124,10 @@ export function SavedBudgetOverview({
           </View>
         ) : null}
         {change && changedPot ? (
-          <AppText>
-            {changedPot.name} spending is {formatDkk(Math.abs(change.differenceOere))}
-            {change.differenceOere > 0 ? ' higher' : ' lower'} through {change.currentThrough}
-            {' compared with the same point in the previous month ('}
-            {change.priorThrough}).
+          <AppText variant="small">
+            {changedPot.name} spending through {budgetDateLabel(change.currentThrough)} is{' '}
+            {formatDkk(Math.abs(change.differenceOere))}
+            {change.differenceOere > 0 ? ' higher' : ' lower'} than at the same point last month.
           </AppText>
         ) : null}
         {outlook?.upcoming ? (

@@ -101,6 +101,7 @@ export const PotSchema = z.discriminatedUnion('type', [
 export const BudgetPlanSchema = z
   .strictObject({
     name: NameSchema,
+    autoBudgetBasis: z.enum(['HISTORY', 'PROVISIONAL']).optional(),
     income: IncomeSchema,
     pots: z.array(PotSchema).min(1).max(100),
   })
@@ -150,6 +151,19 @@ export const BudgetPlanSchema = z
   });
 export type BudgetPlan = z.infer<typeof BudgetPlanSchema>;
 export const CreateBudgetSchema = z.strictObject({ accountId: IdSchema, plan: BudgetPlanSchema });
+const preferenceSchema = z.enum(['Saving', 'Balanced', 'Spending']);
+export type BudgetPreference = z.infer<typeof preferenceSchema>;
+export const DraftEstimatesSchema = z.strictObject({
+  groceriesOere: NonNegativeOereSchema.optional(),
+  transportationOere: NonNegativeOereSchema.optional(),
+  extraIncomeOere: NonNegativeOereSchema.optional(),
+});
+export type DraftEstimates = z.infer<typeof DraftEstimatesSchema>;
+export const AutoBudgetDraftSchema = z.strictObject({
+  accountId: IdSchema,
+  preference: preferenceSchema.optional(),
+  estimates: DraftEstimatesSchema.optional(),
+});
 export const UpdateBudgetSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
   plan: BudgetPlanSchema,

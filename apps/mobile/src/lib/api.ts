@@ -11,6 +11,12 @@ export class ApiError extends Error {
   }
 }
 const safeMessages: Record<string, string> = {
+  MISSING_ESSENTIALS:
+    'Bills use at least half your income. Open Auto Budget and enter groceries and transport under Monthly estimates. Enter 0 only if you have no costs.',
+  ESSENTIALS_EXCEED_INCOME:
+    'Your monthly essentials exceed income. Review income, bills, groceries and transport. Your draft is unchanged.',
+  NO_RELIABLE_INCOME: 'No reliable income was found. Enter your income in manual setup.',
+  BILLS_EXCEED_INCOME: 'Confirmed bills exceed income. Review them in manual setup.',
   SPENDING_CHANGED: 'Spending inputs changed. Refresh spending and activity together.',
   ACCOUNT_IN_USE: 'This account already has a budget. Your draft has not replaced it.',
   OVER_ALLOCATED: 'Allocations exceed income. Review your amounts before trying again.',
@@ -41,7 +47,14 @@ export async function requestJson<T>(
   signal?: AbortSignal,
   baseUrl = process.env.EXPO_PUBLIC_API_URL,
   options?:
-    { method: 'POST' | 'PUT'; body: unknown; resourceLabel?: string } | { method: 'DELETE' },
+    | {
+        method: 'POST' | 'PUT';
+        body: unknown;
+        resourceLabel?: string;
+        timeoutMs?: number;
+        readOnly?: true;
+      }
+    | { method: 'DELETE' },
 ): Promise<T> {
   if (!baseUrl)
     throw new Error(
@@ -51,18 +64,22 @@ export async function requestJson<T>(
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, 10000);
-  const write = options?.method !== 'DELETE' ? options : undefined;
+  const timer = setTimeout(
+    abort,
+    options && 'timeoutMs' in options ? (options.timeoutMs ?? 10000) : 10000,
+  );
+  const postBody = options?.method !== 'DELETE' ? options : undefined;
+  const write = postBody?.readOnly ? undefined : postBody;
   try {
     let response: Response;
     try {
       response = await fetch(baseUrl.replace(/\/$/, '') + path, {
         headers: {
           Accept: 'application/json',
-          ...(write ? { 'Content-Type': 'application/json' } : {}),
+          ...(postBody ? { 'Content-Type': 'application/json' } : {}),
         },
         ...(options ? { method: options.method } : {}),
-        ...(write ? { body: JSON.stringify(write.body) } : {}),
+        ...(postBody ? { body: JSON.stringify(postBody.body) } : {}),
         signal: controller.signal,
       });
     } catch {

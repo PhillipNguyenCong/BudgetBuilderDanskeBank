@@ -1,14 +1,20 @@
 import { loadSalarySuggestion } from '../api/salarySuggestion';
-import type { Budget, BudgetPlan } from '@budget-builder/contracts';
+import type {
+  Budget,
+  DraftEstimates,
+  BudgetPreference,
+  BudgetPlan,
+} from '@budget-builder/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../lib/api';
-import { createBudget, listBudgets } from '../../budget-shared';
+import { generateBudgetDraft, createBudget, listBudgets } from '../../budget-shared';
 import { loadBudgetSetup, type BudgetSetup } from '../api/setup';
 import { loadAccountBillSuggestions } from '../api/billSuggestions';
 
 export type CreationServices = {
   load: typeof loadBudgetSetup;
   create: typeof createBudget;
+  generateDraft?: typeof generateBudgetDraft;
   list: typeof listBudgets;
   suggest?: typeof loadAccountBillSuggestions;
   salary?: typeof loadSalarySuggestion;
@@ -16,6 +22,7 @@ export type CreationServices = {
 export const creationServices: CreationServices = {
   load: loadBudgetSetup,
   create: createBudget,
+  generateDraft: generateBudgetDraft,
   list: listBudgets,
   suggest: loadAccountBillSuggestions,
   salary: loadSalarySuggestion,
@@ -32,6 +39,7 @@ export function useBudgetCreation(
 ) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [autoBusy, setAutoBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string>();
@@ -58,6 +66,45 @@ export function useBudgetCreation(
       });
     return () => controller.abort();
   }, [accountId, attempt, services]);
+
+  async function generateDraft(
+    preference: BudgetPreference,
+    estimates: DraftEstimates,
+    onDraft: (plan: BudgetPlan) => void,
+  ) {
+    const controller = lifetime.current;
+    if (
+      !services.generateDraft ||
+      lock.current ||
+      needsCheck ||
+      !controller ||
+      controller.signal.aborted ||
+      state.status !== 'ready'
+    )
+      return;
+    lock.current = true;
+    setAutoBusy(true);
+    onBusy(true);
+    setError(undefined);
+    try {
+      const plan = await services.generateDraft(
+        accountId,
+        controller.signal,
+        preference,
+        estimates,
+      );
+      if (!controller.signal.aborted) onDraft(plan);
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setError(cause instanceof Error ? cause.message : 'Could not fill budget amounts.');
+    } finally {
+      lock.current = false;
+      if (!controller.signal.aborted) {
+        setAutoBusy(false);
+        onBusy(false);
+      }
+    }
+  }
 
   async function submit(plan: BudgetPlan) {
     const controller = lifetime.current;
@@ -132,7 +179,9 @@ export function useBudgetCreation(
     state,
     retry: () => setAttempt((value) => value + 1),
     submit,
-    busy,
+    generateDraft,
+    autoBusy,
+    busy: busy || autoBusy,
     checking,
     error,
     needsCheck,

@@ -102,7 +102,7 @@ export function createApp(dependencies: AppDependencies) {
     accountRoutes(accounts),
     transactionsRoutes(accounts),
     paymentsRoutes(accounts),
-    budgetRoutes(budgets),
+    budgetRoutes(budgets, accounts, dependencies.classifier),
     spendingRoutes(spending),
     agentRoutes(accounts, spending, dependencies.classifier),
   );

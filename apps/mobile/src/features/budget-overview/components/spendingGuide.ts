@@ -12,6 +12,10 @@ export function weeklyGuide(amount: number, daysRemaining: number): string {
   return `About ${formatGuideDkk(amount)} for ${period}`;
 }
 
+export function compactWeeklyGuide(amount: number, daysRemaining: number): string {
+  return `About ${formatGuideDkk(amount)} / ${Math.min(7, daysRemaining)} days`;
+}
+
 export function plannedSpendingGuide(amountOere: number, month: string, daily: boolean) {
   return daily
     ? { label: 'Daily plan', text: dailyGuide(plannedDailyDkk(amountOere, month)) }

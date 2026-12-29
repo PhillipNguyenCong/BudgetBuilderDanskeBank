@@ -258,9 +258,15 @@ test('US-04: median excludes partial periods, uncertain purchases and isolated b
 });
 
 test('US-04: individual journeys remain variable, passes stay separate and missing fares are not zero', () => {
-  const journeys = ['DSB APP', 'UBER BV', 'DB BAHN', 'SJ AB'].map((text, i) =>
-    tx('trip' + i, '2026-08-03', text, 1100),
-  );
+  const journeys = [
+    'DSB APP',
+    'UBER BV',
+    'DB BAHN',
+    'SJ AB',
+    'Gasoline',
+    'Diesel',
+    'EV charging',
+  ].map((text, i) => tx('trip' + i, '2026-08-03', text, 1100));
   const transactions = [
     ...journeys,
     { ...tx('missing', '2026-08-05', 'DSB'), amountOere: null },
@@ -279,7 +285,7 @@ test('US-04: individual journeys remain variable, passes stay separate and missi
     date: '2026-08-31',
     coverage: { from: '2026-08-01', to: '2026-08-31' },
   });
-  assert.equal(report.spendingHistory?.transportationOere, 4400);
+  assert.equal(report.spendingHistory?.transportationOere, 7700);
   assert.equal(report.observedMonths[0]?.fixedExpensesOere, 70000);
   assert.equal(
     report.observedMonths[0]?.review.find((r) => r.id === 'missing')?.category,
