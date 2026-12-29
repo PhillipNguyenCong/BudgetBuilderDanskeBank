@@ -9,3 +9,4 @@ export * from './spending.js';
 export * from './bill-suggestions.js';
 export * from './salary.js';
 export * from './demo-timeline.js';
+export * from './agent.js';

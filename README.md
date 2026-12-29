@@ -2,6 +2,10 @@
 
 A bachelor-project prototype exploring how customers can create and adjust separate budgets, understand spending changes and anticipate cash-flow shortfalls. Budget intelligence appears through forecasts, warnings and short explanations rather than a chatbot.
 
+## Local budget suggestions
+
+See the [local agent setup and synthetic walkthrough](apps/agent/README.md). New drafts can use Google ADK merchant suggestions with exact budget-core calculations. Saved budgets show optional category hints in Notifications. File-backed demos require explicit local model opt-in.
+
 ## Run the demo in VS Code
 
 Use Node 24.3 or later. Open `BudgetBuilderDanskeBank` in VS Code and boot the iOS Simulator with Expo Go installed.
@@ -149,6 +153,7 @@ These documents are the initial planning baseline, not evidence that functionali
 
 ```text
 apps/
+  agent/               # Local Google ADK merchant classification worker
   web/                 # Responsive React + TypeScript + Vite web application
   backend/             # TypeScript backend hosted on Vercel
   mobile/              # React Native / Expo application (first frontend delivery)
@@ -168,7 +173,7 @@ Current status: the backend foundation implements normalized account/transaction
 
 Keep requirement and story IDs stable. Update acceptance criteria when a decision changes and link implementation work and tests to the relevant IDs. Record assumptions separately from observed results. Completed unit tests alone do not demonstrate forecast accuracy or usability.
 
-This is a fresh repository. The previous bachelor-project repository is not an implementation template or source of current requirements. The agreed directory structure is recorded above. The architectural direction is recorded in Architecture.md. Agent working rules are recorded in AGENTS.md. Forecasting, AI algorithms and persisted closed-month history/rollover execution remain subsequent work. Rules-based transaction attribution and snapshot spending guidance are now implemented.
+This is a fresh repository. The previous bachelor-project repository is not an implementation template or source of current requirements. The agreed directory structure is recorded above. The architectural direction is recorded in Architecture.md. Agent working rules are recorded in AGENTS.md. Variable spending forecasting and persisted closed-month history/rollover execution remain subsequent work. Rules-based transaction attribution and snapshot spending guidance are now implemented.
 
 ## Continuous integration
 
@@ -187,7 +192,7 @@ Use **Edit budget** at the bottom of a saved overview to update that plan. The l
 
 The backend now exposes the current demo profile at `GET /api/v1/me`, sharing its source with owner-scoped account, transaction and payment reads. Configure the approved local file through ignored backend settings; no user database or login is introduced. See [demo-user delivery](docs/demo-user-story.md).
 
-Mobile Create budget now follows account selection → widget entry → Create budget → saved-plan overview. The latest eligible main salary is prefilled and editable; spending and savings start blank. The first Add bills tap discovers editable recurring bills from the selected account; clearer patterns fill an untouched bill editor and possible bills need explicit review. Suggestions are cached in the draft, preserve manual edits and never save automatically. Savings changes require explicit input/review, and optional rollover preferences are saved without executing month-end movements. Saved budgets are loaded when returning to Budget. Full AI budget generation remains deferred. See [on-demand bill discovery](docs/mobile-bill-suggestions-story.md).
+Mobile Create budget now follows account selection → widget entry → Create budget → saved-plan overview. The latest eligible main salary is prefilled and editable; spending and savings stay blank until manual entry or explicit acceptance of a proposal. The first Add bills tap discovers editable recurring bills from the selected account; clearer patterns fill an untouched bill editor and possible bills need explicit review. Suggestions are cached in the draft, preserve manual edits and never save automatically. Savings changes require explicit input/review, and optional rollover preferences are saved without executing month-end movements. Saved budgets are loaded when returning to Budget. Full AI budget generation remains deferred. See [on-demand bill discovery](docs/mobile-bill-suggestions-story.md).
 
 New budgets have Income, Fixed expenses, Groceries, Fun budget and Savings widgets. **Create Auto Budget** asks about car ownership, offers car-cost review for owners, and fills the editable draft using 50/30/20, or 85/5/10 when bills exceed 50% of take-home income. Actual bills stay unchanged and groceries receives the remaining needs allowance. Bills above 85%, incomplete data or discovery failure leave the draft unchanged. Saving still requires the separate review/Create budget action. See [auto-budget criteria](docs/mobile-auto-budget-story.md).
 

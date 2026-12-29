@@ -11,8 +11,12 @@
     "node": "^22.13.0 || ^24.3.0"
   },
   "scripts": {
+    "evaluate:agent": "node --import tsx scripts/evaluate-agent.mts",
+    "test:agent:live": "npm run build && node --import tsx --test scripts/agent-demo.test.mjs",
+    "test:agent": "apps/agent/.venv/bin/python apps/agent/test_worker.py",
     "evaluate:bills": "node --import tsx scripts/evaluate-bill-model.mts",
     "evaluate:merchants": "node --import tsx scripts/evaluate-merchant-model.mts",
+    "dev:agent": "OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 ollama serve",
     "dev:backend": "npm run dev --workspace @budget-builder/backend",
     "test": "npm run build && node scripts/test.mjs",
     "test:coverage": "npm run build && node scripts/test.mjs --coverage",

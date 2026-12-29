@@ -8,3 +8,4 @@ export { scheduledCashOutlook } from './live-budget/cash-outlook.js';
 export { merchantPredictor } from './live-budget/merchant-model.js';
 export type { MerchantPredictor } from './live-budget/merchant.js';
 export * from './bills/model.js';
+export { corroboratedCategory } from './live-budget/merchant.js';

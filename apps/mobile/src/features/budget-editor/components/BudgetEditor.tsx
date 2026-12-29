@@ -1,3 +1,4 @@
+import { AgentProposal } from './AgentProposal';
 import type { SalarySuggestion, BudgetPlan } from '@budget-builder/contracts';
 import { billIdentityKeys } from '@budget-builder/budget-core/bill-matching';
 import { useRef, useState, type ReactNode } from 'react';
@@ -23,6 +24,7 @@ import { AutoBudgetAction } from './AutoBudgetAction';
 /** Mount with a new key when intentionally switching plans; rerenders never reset a draft. */
 export function BudgetEditor({
   initialPlan,
+  proposalAccountId,
   salarySuggestion,
   onDirty,
   startBlank = false,
@@ -39,6 +41,7 @@ export function BudgetEditor({
   creationStep?: 'allocate' | 'review';
   onNext?: () => void;
   initialPlan: BudgetPlan;
+  proposalAccountId?: string | undefined;
   salarySuggestion?: SalarySuggestion | undefined;
   onDirty?: () => void;
   startBlank?: boolean;
@@ -54,6 +57,7 @@ export function BudgetEditor({
   const autoActiveRef = useRef(false);
   const {
     draft,
+    allocationEdited,
     overlay,
     reviewSavings,
     reviewed,
@@ -149,6 +153,18 @@ export function BudgetEditor({
             }}
           />
         </View>
+      ) : null}
+      {creationStep === 'allocate' &&
+      proposalAccountId &&
+      !allocationEdited &&
+      !discovery.dismissed.length ? (
+        <AgentProposal
+          key={proposalAccountId}
+          accountId={proposalAccountId}
+          draft={draft}
+          disabled={busy || !!overlay || autoActive || discovery.state.status === 'loading'}
+          apply={applyAllocation}
+        />
       ) : null}
       {creationStep === 'allocate' ? (
         <AutoBudgetAction

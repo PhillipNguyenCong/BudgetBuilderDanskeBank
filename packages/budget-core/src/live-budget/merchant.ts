@@ -44,3 +44,26 @@ export function predictedSpendingMerchant(tx: Transaction, predict?: MerchantPre
     mcc: tx.mcc,
   });
 }
+
+/** Require independent merchant-type evidence before using a generative suggestion. */
+export function corroboratedCategory(label: string, choice: Category | 'REVIEW'): Category | null {
+  const words =
+    ' ' +
+    label
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}]+/gu, ' ') +
+    ' ';
+  if (/ (mobilepay|paypal|transfer|overførsel|payment|refund|subscription|abonnement) /.test(words))
+    return null;
+  const food =
+    / (dagligvarer|supermarked|supermarket|groceries|grocery|bageri|bakery|food hall|grønthandler|købmand|grocery store) /.test(
+      words,
+    );
+  const leisure =
+    / (cinema|biograf|teater|theatre|theater|koncert|concert|cafe|café|restaurant|museum|bowling|bookstore|boghandel|clothing|electronics|department store|tøjbutik) /.test(
+      words,
+    );
+  if (food === leisure) return null;
+  return choice === (food ? 'GROCERIES' : 'FUN') ? choice : null;
+}

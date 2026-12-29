@@ -12,7 +12,7 @@ Use [requirements](docs/requirements.md), [user stories](docs/user-stories.md) a
 
 - `apps/web`: React, TypeScript and Vite; one responsive application for desktop and mobile browsers.
 - `apps/backend`: TypeScript HTTP backend intended for Vercel. It validates requests, enforces access, coordinates workflows and performs authoritative calculations.
-- `apps/mobile`: React Native / Expo client with native screens, API-backed account selection, manual budget creation and editing, a grouped spending overview, Budget-stack pot/activity routes, transaction corrections and an offline allocation-widget preview. Full AI suggestions remain pending.
+- `apps/mobile`: React Native / Expo client with native screens, API-backed account selection, manual budget creation and editing, a grouped spending overview, Budget-stack pot/activity routes, transaction corrections and an offline allocation-widget preview. Initial proposals and category hints use a scoped AG-UI event stream.
 - `packages/budget-core`: framework-independent calculation and data-processing logic.
 - `packages/contracts`: shared API request/response types and runtime validation schemas.
 - `database/migrations`: version-controlled PostgreSQL schema changes.
@@ -212,7 +212,7 @@ The offline sample-preview route composes a feature screen and owns navigation/d
 
 Mobile imports `@budget-builder/budget-core/allocations`, a native-safe entry point without the Node crypto normalization module. Core derives totals and the explicit single-row savings proposal; the UI only parses and formats money. Whole-DKK user input becomes exact integer øre. Existing fractional amounts remain exact unless explicitly changed. Savings changes only through a direct edit or confirmed review, preserving every other row.
 
-The sample entry remains separate from account creation and makes no requests or writes. Manual creation below now adds persistent adjustment provenance, rollover controls and save/reopen integration. Initial AI suggestions and immutable-type backend validation for saved-plan editing remain subsequent work. This does not complete US-04/13 or historical accounting; see [criteria and limitations](docs/mobile-widget-editor-story.md).
+The sample entry remains separate from account creation and makes no requests or writes. Manual creation below now adds persistent adjustment provenance, rollover controls and save/reopen integration. The local agent slice below adds initial suggestions. Immutable-type backend validation remains separate. This does not complete US-04/13 or historical accounting; see [criteria and limitations](docs/mobile-widget-editor-story.md).
 
 ## Manual native creation — staged before AI
 
@@ -224,7 +224,7 @@ The editor starts with blank amount text over a structural five-widget template:
 
 On save success, navigation dismisses setup and selects the new plan on Budget. Budget entry refreshes the server list and distinguishes loading/error from an empty list. The read-only overview shows saved rows, colors, allocations and rollover preferences; unavailable actual-spending and forecast features do not undo a save. Unknown write outcomes and occupied-account conflicts retain the draft and offer a saved-budget lookup rather than silent resubmission or replacement.
 
-The manual slice initially disclosed history without generating amounts. The subsequent on-demand bill-discovery slice below supersedes that behavior for fixed expenses only. Future full AI generation may supply an initial draft to this same editor; subsequent saved-plan editing must never regenerate it. Native editing is described below. Server enforcement of pot-type immutability, financial history and month-end execution remain separate work. Default memory storage resets on backend restart. See [manual creation criteria](docs/mobile-budget-creation-story.md).
+The manual slice initially disclosed history without generating amounts. The subsequent on-demand bill-discovery slice below supersedes that behavior for fixed expenses only. The local agent can propose initial amounts in this editor. Saved-plan editing never regenerates them. Native editing is described below. Server enforcement of pot-type immutability, financial history and month-end execution remain separate work. Default memory storage resets on backend restart. See [manual creation criteria](docs/mobile-budget-creation-story.md).
 
 Live allocation guidance is derived independently of full-plan validity: the native draft adapter maps amount text to integer øre, missing or invalid values, and budget-core calculates the provisional global remainder. Summary/widget components render the same result and identify unfinished pots. No per-keystroke API call or persisted progress field is introduced. Blank amounts still block saving; backend validation remains authoritative. See [guidance criteria](docs/mobile-allocation-guidance-story.md).
 
@@ -283,3 +283,9 @@ The spending service selects a requested active calendar month from the trusted 
 Budget activation is derived from immutable createdAt, interpreted in Europe/Copenhagen. The spending service uses its injected server clock to enumerate active calendar months; imported source coverage never backdates a budget. Summary metadata includes startMonth/currentMonth and active availableMonths. Before-start and future requests are rejected at the service boundary. Source snapshot dates remain separate: a November-created budget with September-only data shows a provisional November plan and an explicit missing-source warning. No schema migration is needed because the existing trusted creation timestamp is authoritative.
 
 The native Budget log is a Budget-stack child route with newest-first vertical month rows. Selecting one dismisses back to that budget's monthly overview; it does not add a global navigation tab. Previous/Next controls have been removed. The log and overview still reconstruct past active periods using the current plan; frozen historical plans and closed results remain future work.
+
+## Local budget agent — US-04 and US-06
+
+Express checks ownership and snapshot revisions before streaming typed AG-UI lifecycle, step and state events over SSE. This is a purpose-specific event interface with fixed request bodies. Expo reads the stream incrementally and checks the final run and resource IDs. A disconnected client aborts the local worker.
+
+The backend orchestrates salary detection, recurring bills, optional merchant inference, history analysis and allocation. The [Google ADK worker](apps/agent/README.md) is a child process with a restricted environment. Only bounded merchant labels pass over stdin. It returns category enums over stdout. Budget-core requires corroboration, computes complete-month medians and allocates income in integer øre. No model-generated amounts are accepted. The client verifies the draft against the proposed amounts and only applies it on explicit selection. Manual edits invalidate an outstanding proposal. Existing corrections take precedence and the model has no write tools.

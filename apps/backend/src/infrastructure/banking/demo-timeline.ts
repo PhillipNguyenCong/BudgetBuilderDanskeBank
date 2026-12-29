@@ -45,10 +45,10 @@ export function createDemoTimeline() {
                   label: 'Indboforsikring',
                 },
                 {
-                  id: 'cinema-' + month,
+                  id: 'leisure-' + month,
                   bookedOn: `2026-${month}-10`,
-                  amount: -180,
-                  label: 'Cinema',
+                  amount: month === '09' ? -180 : month === '10' ? -240 : -125,
+                  label: month === '09' ? 'Cinema' : month === '10' ? 'Theatre' : 'Cafe',
                 },
               ])
               .map(({ id, ...purchase }) => ({ ...purchase, id })),

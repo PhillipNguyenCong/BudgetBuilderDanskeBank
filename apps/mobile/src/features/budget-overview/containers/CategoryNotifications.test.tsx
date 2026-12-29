@@ -7,6 +7,9 @@ import {
 } from '../../../tests/spendingFixtures';
 import { BudgetHomeScreen } from '../screens/BudgetHomeScreen';
 import { getBudgetActivity, correctBudgetTransaction } from '../api';
+jest.mock('../../budget-shared/api/agent', () => ({
+  suggestCategory: jest.fn(async () => ({ potId: 'spending' })),
+}));
 jest.mock('../api', () => ({ getBudgetActivity: jest.fn(), correctBudgetTransaction: jest.fn() }));
 
 it('US-06: skips without writing, saves an explicit category, advances and hides the empty inbox', async () => {
@@ -49,6 +52,7 @@ it('US-06: skips without writing, saves an explicit category, advances and hides
   );
   await fireEvent.press(await screen.findByText('2 transactions need a category'));
   expect(await screen.findByText('first')).toBeTruthy();
+  expect(await screen.findByText(/AI suggestion ·/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Save and next' })).toBeDisabled();
   await fireEvent.press(screen.getByText('Skip for now'));
   expect(correctBudgetTransaction).not.toHaveBeenCalled();

@@ -39,8 +39,9 @@ For product or UX decisions, also read [Personas](docs/personas.md). These are h
 | Path | Responsibility |
 | --- | --- |
 | apps/web | Responsive React, TypeScript and Vite web application |
+| apps/agent | Local Google ADK merchant classification worker, launched by apps/backend |
 | apps/backend | TypeScript HTTP backend intended for Vercel; authoritative workflows and calculations |
-| apps/mobile | React Native / Expo client; account selection, manual creation, saved-plan overview and offline preview implemented; AI suggestions and saved-plan editing deferred |
+| apps/mobile | React Native / Expo client; account selection, manual creation, saved-plan overview and offline preview implemented; reviewable local agent suggestions and saved-plan editing implemented |
 | packages/budget-core | Framework-independent normalisation, categorisation, reconciliation and forecasting |
 | packages/contracts | Shared API request/response types, errors and runtime validation schemas |
 | database/migrations | Version-controlled PostgreSQL schema changes for Neon |
@@ -112,6 +113,10 @@ Always create a new, dedicated branch named `codex/<short-description>` before s
 Use focused commits. Do not assume a dev branch exists or automatically merge into main. Follow the user's requested delivery workflow and the repository's actual branch rules; never force-push or discard unrelated changes as routine cleanup.
 
 A completion report should state what changed, which story or requirement it addresses, what was verified and what remains unresolved. Distinguish automated correctness checks from usability findings and measured forecast accuracy. Keep README and Architecture.md consistent with structural changes.
+
+## Local agent commands
+
+See [agent setup](apps/agent/README.md). Use npm run dev:agent for local Ollama, npm run test:agent for isolated Python tests, npm run test:agent:live for the local demo journey and npm run evaluate:agent for the synthetic comparison. Keep financial calculations in budget-core and writes behind the existing user confirmation flows.
 
 ## Mobile shell commands
 

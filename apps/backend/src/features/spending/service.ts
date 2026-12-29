@@ -242,6 +242,20 @@ export class SpendingService {
         .slice(0, 5),
     });
   }
+  async reviewPurchase(
+    ownerId: string,
+    id: string,
+    month: string,
+    version: string,
+    transactionId: string,
+  ) {
+    const view = await this.view(ownerId, id, month);
+    if (view.snapshotVersion !== version)
+      throw new AppError(409, 'SPENDING_CHANGED', 'Refresh spending before review.');
+    const item = view.inbox().find((row) => row.transaction.id === transactionId);
+    if (!item) throw notFound();
+    return { item, plan: view.budget.plan };
+  }
   async activity(ownerId: string, id: string, query: z.infer<typeof ActivityQuerySchema>) {
     const { calculated, budget, date, snapshotVersion, inbox } = await this.view(
       ownerId,

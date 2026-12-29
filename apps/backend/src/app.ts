@@ -1,3 +1,5 @@
+import { agentRoutes } from './features/agent/routes.js';
+import type { Classifier } from './infrastructure/local-agent.js';
 import { DemoTimelineActionSchema } from '@budget-builder/contracts';
 import type { createDemoTimeline } from './infrastructure/banking/demo-timeline.js';
 import express from 'express';
@@ -23,6 +25,7 @@ import { SpendingService } from './features/spending/service.js';
 import { MemoryBudgetRepository } from './features/budgets/memory-repository.js';
 import { spendingRoutes } from './features/spending/routes.js';
 export interface AppDependencies {
+  classifier?: Classifier;
   bank: BankDataProvider;
   budgets: BudgetRepository;
   identity: IdentityProvider;
@@ -80,6 +83,7 @@ export function createApp(dependencies: AppDependencies) {
         ? (ownerId, id) => corrections.removeBudget(ownerId, id)
         : undefined,
     );
+  const spending = new SpendingService(budgets, accounts, corrections, dependencies.clock);
   app.use(
     '/api/v1',
     async (req, res, next) => {
@@ -99,7 +103,8 @@ export function createApp(dependencies: AppDependencies) {
     transactionsRoutes(accounts),
     paymentsRoutes(accounts),
     budgetRoutes(budgets),
-    spendingRoutes(new SpendingService(budgets, accounts, corrections, dependencies.clock)),
+    spendingRoutes(spending),
+    agentRoutes(accounts, spending, dependencies.classifier),
   );
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });

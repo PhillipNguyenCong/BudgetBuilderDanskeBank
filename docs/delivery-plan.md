@@ -64,3 +64,7 @@ Use stable IDs in issues, tests and pull requests, for example `US-07 AC-2` and 
 Read-only [monthly budget views](monthly-budget-views-story.md) are now implemented for US-06/US-10 and a partial US-12 slice. Persisted closed-month results, effective-dated plans and rollover execution remain separate future deliveries.
 
 The [Budget log refinement](budget-log-story.md) now limits monthly views to actual active months and replaces Previous/Next with a vertical native log. The imported source period remains independent from the activation period.
+
+## Local agent delivery — US-04 / US-06
+
+The native proposal and notification review flows now use the [local ADK worker](../apps/agent/README.md) and typed AG-UI events. See the [synthetic comparison](ai-budget-assistance.md#local-agent-comparison). Independent evaluation on representative approved data and device usability remain open.

@@ -121,7 +121,7 @@ export function CategoryNotifications({
           key={item.transaction.id}
           budget={summary.budget}
           initial={item}
-          review={{ count, skip }}
+          review={{ count, skip, month: summary.month, version: summary.snapshotVersion }}
           onClose={close}
           onRestoreFocus={restoreFocus}
           onSaved={() => {

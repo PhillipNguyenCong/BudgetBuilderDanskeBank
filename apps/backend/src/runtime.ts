@@ -1,3 +1,4 @@
+import { localClassifier } from './infrastructure/local-agent.js';
 import { createDemoTimeline } from './infrastructure/banking/demo-timeline.js';
 import { readFileSync } from 'node:fs';
 import { billPredictor } from '@budget-builder/budget-core';
@@ -36,6 +37,10 @@ export function createLocalRuntime(environment: NodeJS.ProcessEnv = process.env)
   const demo = showcase ? createHverdagskontoDemo(bank, DEMO_USER_ID) : undefined;
   return createApp({
     identity,
+    ...(environment.BUDGET_AGENT === 'local' ||
+    (!environment.BANK_DATA_FILE && !environment.BUDGET_AGENT)
+      ? { classifier: localClassifier }
+      : {}),
     ...(timeline ? { timeline, clock: timeline.clock } : {}),
     predictBill:
       environment.BILL_MODEL_FILE === 'off'

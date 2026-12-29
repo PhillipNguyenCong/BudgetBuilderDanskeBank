@@ -1,0 +1,3 @@
+google-adk==1.40.0
+litellm==1.115.1
+pydantic==2.14.4

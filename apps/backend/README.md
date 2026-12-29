@@ -1,6 +1,10 @@
 # Backend foundation
 
-A TypeScript/Express modular monolith with feature services, replaceable persistence and a replaceable bank-data provider. The current delivery implements data normalization, budget setup/editing, rules-based source-snapshot spending and transaction corrections, not AI generation, forecasts or month closure.
+A TypeScript/Express modular monolith with feature services, replaceable persistence and a replaceable bank-data provider. The current delivery implements data normalization, budget setup/editing, rules-based source-snapshot spending and transaction corrections and read-only budget and category suggestions. See [local agent setup](../agent/README.md). Month closure remains separate work.
+
+## Agent endpoints
+
+POST /api/v1/accounts/:id/budget-suggestions takes an empty JSON object. POST /api/v1/budgets/:id/category-suggestions takes transactionId, month and expectedSnapshotVersion. Both validate ownership before emitting AG-UI events over SSE. A category request also requires an unresolved purchase. No prompts, tools or customer IDs are accepted. See [OpenAPI](../../docs/openapi.json).
 
 ## Run locally
 

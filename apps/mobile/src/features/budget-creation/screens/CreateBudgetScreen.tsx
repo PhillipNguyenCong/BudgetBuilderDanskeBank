@@ -99,6 +99,7 @@ export function CreateBudgetScreen({
           ) : (
             <>
               <BudgetEditor
+                proposalAccountId={services === creationServices ? accountId : undefined}
                 creationStep={step}
                 onNext={() => setStep('review')}
                 initialPlan={initialPlan}

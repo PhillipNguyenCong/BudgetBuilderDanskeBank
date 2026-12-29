@@ -1,5 +1,5 @@
 import type { Budget, ClassifiedTransaction, TransactionDecision } from '@budget-builder/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { Button } from '../../../foundation/components/Button';
@@ -7,7 +7,7 @@ import { spacing } from '../../../foundation/theme/theme';
 import { ApiError } from '../../../lib/api';
 import { correctBudgetTransaction, getBudgetTransaction } from '../api';
 import { SavedBudgetModal } from '../components/SavedBudgetModal';
-import { formatDkk } from '../../budget-shared';
+import { formatDkk, suggestCategory } from '../../budget-shared';
 
 export function TransactionCorrection({
   budget,
@@ -23,7 +23,7 @@ export function TransactionCorrection({
   budget: Budget;
   month?: string | undefined;
   initial: ClassifiedTransaction;
-  review?: { count: number; skip: () => void };
+  review?: { count: number; skip: () => void; month: string; version: string };
   onClose: () => void;
   onSaved: () => void;
   onRestoreFocus: () => void;
@@ -34,6 +34,28 @@ export function TransactionCorrection({
   const [decision, setDecision] = useState<TransactionDecision | null>(
     initial.origin === 'CUSTOMER' ? { kind: initial.kind, potId: initial.potId } : null,
   );
+  const [hint, setHint] = useState<string>();
+  const version = review?.version;
+  const period = review?.month;
+  useEffect(() => {
+    if (!version || !period || record.origin === 'CUSTOMER') return;
+    const controller = new AbortController();
+    setHint('Checking the merchant…');
+    void suggestCategory(budget.id, record.transaction.id, period, version, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const pot = budget.plan.pots.find((p) => p.id === result.potId && p.type === 'SPENDING');
+        setHint(
+          pot
+            ? 'AI suggestion · ' + pot.name + '. Choose a category to confirm.'
+            : 'No reliable suggestion. Choose a category.',
+        );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHint('Choose a category manually.');
+      });
+    return () => controller.abort();
+  }, [budget.id, budget.plan.pots, record, period, version]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mustReload, setMustReload] = useState(false);
@@ -112,6 +134,11 @@ export function TransactionCorrection({
           : formatDkk(record.transaction.amountOere)}
       </AppText>
       <AppText>{record.reason}</AppText>
+      {review && hint && !decision && !mustReload && record.origin === 'AUTO' ? (
+        <AppText variant="label" accessibilityLiveRegion="polite">
+          {hint}
+        </AppText>
+      ) : null}
       {record.transaction.issues.map((issue, index) => (
         <AppText key={`${issue.code}:${index}`} variant="small">
           Source note: {issue.message}

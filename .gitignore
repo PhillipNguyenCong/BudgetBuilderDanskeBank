@@ -10,3 +10,7 @@ coverage/
 
 .expo/
 expo-env.d.ts
+
+apps/agent/.venv/
+apps/agent/.models/
+__pycache__/

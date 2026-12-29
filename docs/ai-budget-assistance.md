@@ -137,3 +137,15 @@ these scenarios and does not establish accuracy on unseen banking descriptions.
 Possible bills need review. A new suggestion with unknown frequency requires an explicit
 selection in the editor. Its subtype, frequency and merchant matching keys persist on the
 individual fixed-expense row. Older rows can omit the subtype.
+
+## Local agent comparison
+
+Run [the optional local agent](../apps/agent/README.md) and execute `npm run evaluate:agent` from the root after the shared build. The same 24 synthetic purchases as the lookup experiment are used. This development set informed tuning, so it cannot establish out-of-sample precision.
+
+| Approach | Correct | Incorrect | Review |
+| --- | ---: | ---: | ---: |
+| Existing lookup | 10 | 0 | 14 |
+| Initial unconstrained category decisions after lookup | 16 | 8 | 0 |
+| Lookup and isolated ADK classification with merchant-type corroboration | 11 | 0 | 13 |
+
+In the final development run, the combined approach took about 3.3 seconds including worker startup. This is one local observation, not a latency guarantee. The benchmark measures category suggestions, not forecast accuracy, user acceptance or savings outcomes. Only a user-confirmed correction changes saved classifications.

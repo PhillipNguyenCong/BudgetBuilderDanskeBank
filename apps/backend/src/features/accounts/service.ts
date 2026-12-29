@@ -49,6 +49,9 @@ export class AccountService {
     };
   }
   async billSuggestions(ownerId: string, accountId: string) {
+    return (await this.planningTools(ownerId, accountId)).analyze(this.merchantRelease?.predict);
+  }
+  async planningTools(ownerId: string, accountId: string) {
     const data = await this.snapshot(ownerId, accountId);
     const parts = new Intl.DateTimeFormat('en', {
       timeZone: 'Europe/Copenhagen',
@@ -76,14 +79,14 @@ export class AccountService {
       predictBill: this.predictBill,
     });
     return {
-      accountId,
-      snapshotDate: date,
-      quality: data.quality,
-      ...bills,
-      ...analyzeSpendingHistory({
-        ...input,
-        bills: bills.suggestions,
-        predictMerchant: this.merchantRelease?.predict,
+      income: () =>
+        suggestSalary({ accountId, date, transactions: data.transactions }).suggestion?.amountOere,
+      analyze: (predictMerchant?: MerchantPredictor) => ({
+        accountId,
+        snapshotDate: date,
+        quality: data.quality,
+        ...bills,
+        ...analyzeSpendingHistory({ ...input, bills: bills.suggestions, predictMerchant }),
       }),
     };
   }

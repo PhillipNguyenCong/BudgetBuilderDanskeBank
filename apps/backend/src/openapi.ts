@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
+  AgentEventSchema,
+  BudgetRunSchema,
+  CategoryRunSchema,
   UserProfileSchema,
   userProfileExample,
   AccountListSchema,
@@ -24,6 +27,9 @@ import {
 } from '@budget-builder/contracts';
 import { calculatePlan } from '@budget-builder/budget-core';
 const schemas = {
+  AgentEvent: AgentEventSchema,
+  BudgetRun: BudgetRunSchema,
+  CategoryRun: CategoryRunSchema,
   UserProfile: UserProfileSchema,
   AccountList: AccountListSchema,
   TransactionPage: TransactionPageSchema,
@@ -86,16 +92,33 @@ const read = (name: string, operationId: string, parameters: unknown[] = []) => 
   parameters,
   responses: { '200': response(name, 'Success'), ...errors },
 });
+const agentRun = (operationId: string, body: string) => ({
+  post: {
+    operationId,
+    parameters: [id],
+    requestBody: { required: true, content: { 'application/json': { schema: ref(body) } } },
+    responses: {
+      '200': {
+        description:
+          'AG-UI events. Each SSE data line carries one AgentEvent. Only accept the snapshot after RUN_FINISHED.',
+        content: { 'text/event-stream': { schema: ref('AgentEvent') } },
+      },
+      ...errors,
+    },
+  },
+});
 export const openapi = {
   openapi: '3.1.0',
   info: {
     title: 'Budget Builder API',
     version: '1.0.0',
     description:
-      'Local demo identity only. All money is integer øre. Budget writes validate cross-row IDs, allocation totals and savings targets in addition to the JSON schemas. Raw datasets never reach clients. AI, forecasts and rollover execution are not implemented.',
+      'Local demo identity only. All money is integer øre. Budget writes validate cross-row IDs, allocation totals and savings targets in addition to the JSON schemas. Raw datasets never reach clients. Local agent suggestions are read-only. Forecasts and rollover execution are separate.',
   },
   servers: [{ url: 'http://127.0.0.1:3001' }],
   paths: {
+    '/api/v1/accounts/{id}/budget-suggestions': agentRun('suggestBudget', 'BudgetRun'),
+    '/api/v1/budgets/{id}/category-suggestions': agentRun('suggestCategory', 'CategoryRun'),
     '/api/v1/budgets/{id}/spending': {
       get: read('SpendingSummary', 'getSpendingSummary', [
         id,
