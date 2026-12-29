@@ -14,5 +14,7 @@ export const widgetColors = {
 const groceriesColors = { accent: '#8050A0', background: '#F1E6F8' };
 
 export function widgetColor(type: keyof typeof widgetColors, purpose?: string) {
+  if (type === 'SPENDING' && purpose === 'TRANSPORTATION')
+    return { accent: '#087078', background: '#DBF2F1' };
   return type === 'SPENDING' && purpose === 'GROCERIES' ? groceriesColors : widgetColors[type];
 }

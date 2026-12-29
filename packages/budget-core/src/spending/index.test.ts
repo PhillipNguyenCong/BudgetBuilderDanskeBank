@@ -453,3 +453,29 @@ test('US-10: corrections on a superseded reservation remain reviewable on its la
   assert.equal(result.overall.recordedSpendingOere, 0);
   assert.ok(result.overall.limitations.length > 0);
 });
+
+test('US-06: transport purpose survives rename, known trips count once, missing amounts stay outside the category inbox', () => {
+  const plan = structuredClone(createBudgetExample.plan);
+  const transport = plan.pots.find((p) => p.type === 'SPENDING')!;
+  if (transport.type !== 'SPENDING') throw Error();
+  transport.purpose = 'TRANSPORTATION';
+  transport.name = 'Commuting';
+  const transactions = [
+    transaction('ride', 'UBER BV', 8611),
+    transaction('ticket', 'DSB APP', 4950),
+    { ...transaction('missing', 'DSB'), amountOere: null },
+  ];
+  const result = buildSpendingSnapshot({
+    plan,
+    accountId: 'demo-account',
+    transactions,
+    corrections: [],
+    date: '2026-10-15',
+    coverage: { from: '2026-10-01', to: '2026-10-15', completeMonths: 0 },
+  });
+  assert.equal(result.overall.recordedSpendingOere, 13561);
+  assert.equal(result.pots[0]!.numbers.recordedSpendingOere, 13561);
+  assert.ok(result.activity.every((row) => row.potId === transport.id));
+  assert.equal(result.uncategorized.length, 0);
+  assert.equal(snapshot(transactions).uncategorized.length, 2);
+});

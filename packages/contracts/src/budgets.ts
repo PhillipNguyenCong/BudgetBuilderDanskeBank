@@ -88,7 +88,7 @@ export const PotSchema = z.discriminatedUnion('type', [
   z.strictObject({
     ...widget,
     type: z.literal('SPENDING'),
-    purpose: z.enum(['GROCERIES', 'FUN']).optional(),
+    purpose: z.enum(['GROCERIES', 'TRANSPORTATION', 'FUN']).optional(),
     rollover: RolloverSchema,
   }),
   z.strictObject({

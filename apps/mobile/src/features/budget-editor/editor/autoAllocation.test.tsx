@@ -92,3 +92,33 @@ it('US-04: sums multiple income rows and rejects blank income or aggregate overf
   value.widgets[0]!.rows[1]!.input = '0.01';
   expect(() => createAutoAllocationDraft(value, billSuggestions(), [])).toThrow(/large/i);
 });
+
+it('US-04: suggests a separate transport pot and preserves a manually edited fare allowance on retry', () => {
+  const data = billSuggestions();
+  data.spendingHistory = {
+    from: '2026-07-01',
+    to: '2026-08-31',
+    completeMonths: 2,
+    groceriesOere: 200000,
+    transportationOere: 100001,
+    funOere: 300000,
+    reviewCount: 0,
+    excludedOere: 0,
+  };
+  const first = createAutoAllocationDraft(draft(), data, []);
+  expect(first.draft.widgets.map((w) => w.name)).toEqual([
+    'Income',
+    'Fixed expenses',
+    'Groceries',
+    'Transportation',
+    'Fun budget',
+    'Savings',
+  ]);
+  const transport = first.draft.widgets[3]!;
+  expect(transport.rows[0]!.input).toBe('1000.01');
+  expect(validateDraft(first.draft).totals?.unallocatedOere).toBe(0);
+  transport.rows[0]!.input = '740';
+  const second = createAutoAllocationDraft(first.draft, data, []);
+  expect(second.allocation.transportationOere).toBe(74000);
+  expect(validateDraft(second.draft).totals?.unallocatedOere).toBe(0);
+});

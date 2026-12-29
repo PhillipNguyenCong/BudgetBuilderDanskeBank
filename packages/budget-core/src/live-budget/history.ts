@@ -77,10 +77,12 @@ export function analyzeSpendingHistory(input: HistoryInput) {
       const field =
         category === 'GROCERIES'
           ? 'groceriesOere'
-          : category === 'FUN'
-            ? 'funOere'
-            : 'fixedExpensesOere';
-      month[field] += tx.amountOere;
+          : category === 'TRANSPORTATION'
+            ? 'transportationOere'
+            : category === 'FUN'
+              ? 'funOere'
+              : 'fixedExpensesOere';
+      month[field] = (month[field] ?? 0) + tx.amountOere;
       if (!Number.isSafeInteger(month[field]))
         return { observedMonths: [], undatedReview, spendingHistory: null };
       if (month.complete && category !== 'FIXED_EXPENSE') {
@@ -90,6 +92,12 @@ export function analyzeSpendingHistory(input: HistoryInput) {
     } else {
       (month?.review ?? undatedReview).push({
         id: tx.id,
+        ...(tx.amountOere === null &&
+        tx.direction === 'DEBIT' &&
+        !record.conflictingSourceVersions &&
+        category !== 'NEEDS_REVIEW'
+          ? { category }
+          : {}),
         label: tx.counterparty || tx.text || 'Unidentified transaction',
         amountOere: tx.amountOere,
         reason: !tx.date
@@ -110,8 +118,17 @@ export function analyzeSpendingHistory(input: HistoryInput) {
     }
   }
   const complete = observedMonths.filter((month) => month.complete);
-  const median = (key: 'groceriesOere' | 'funOere') => {
-    const values = complete.map((month) => month[key]).sort((a, b) => a - b);
+  const median = (key: 'groceriesOere' | 'transportationOere' | 'funOere') => {
+    // A month containing only missing fares cannot establish zero transport spending.
+    const values = complete
+      .filter(
+        (month) =>
+          key !== 'transportationOere' ||
+          month.transportationOere !== undefined ||
+          !month.review.some((r) => r.category === 'TRANSPORTATION' && r.amountOere === null),
+      )
+      .map((month) => month[key] ?? 0)
+      .sort((a, b) => a - b);
     const middle = Math.floor(values.length / 2);
     return Number(
       (BigInt(values[middle]!) + BigInt(values[Math.floor((values.length - 1) / 2)]!) + 1n) / 2n,
@@ -124,6 +141,9 @@ export function analyzeSpendingHistory(input: HistoryInput) {
           to: complete[0]!.to,
           completeMonths: complete.length,
           groceriesOere: median('groceriesOere'),
+          ...(complete.some((m) => m.transportationOere !== undefined)
+            ? { transportationOere: median('transportationOere') }
+            : {}),
           funOere: median('funOere'),
           excludedOere: Number(excludedOere),
           reviewCount,

@@ -44,14 +44,18 @@ export async function proposeBudget(
       ...base,
       explanation: 'No reliable salary found. Enter your income to build a budget.',
     };
-  if (!history || history.requiresReview || (!history.groceriesOere && !history.funOere))
+  if (
+    !history ||
+    history.requiresReview ||
+    (!history.groceriesOere && !history.transportationOere && !history.funOere)
+  )
     return {
       ...base,
       explanation:
         'Not enough categorized spending in complete months. Review your bills or fill in the amounts manually.',
     };
   const proposal = allocateFromSpendingHistory(income, bills, history);
-  if (proposal.split === undefined)
+  if (!('split' in proposal))
     return {
       ...base,
       explanation:

@@ -4,6 +4,8 @@ import { widgetColor, type widgetColors } from '../model/widgetPresentation';
 import { colors } from '../../../foundation/theme/theme';
 
 const iconPaths = {
+  transportation:
+    'M5 5Q5 3 12 3T19 5V16Q19 18 17 18H7Q5 18 5 16ZM5 11H19M8 15H9M15 15H16M8 18L5 21M16 18L19 21',
   groceries: 'M3 10h18l-2 10H5L3 10ZM7 10l4-6m6 6-4-6M9 13l1 4m5-4-1 4',
   income: 'M3 8h16v11H3zM6 5h16v11M13 13.5a2 2 0 1 0-4 0 2 2 0 1 0 4 0ZM6 13.5h.1m10 0h.1',
   savings:
@@ -23,7 +25,9 @@ export function WidgetIcon({
     type === 'SPENDING'
       ? purpose === 'GROCERIES'
         ? iconPaths.groceries
-        : undefined
+        : purpose === 'TRANSPORTATION'
+          ? iconPaths.transportation
+          : undefined
       : type === 'FIXED_EXPENSE'
         ? iconPaths.lock
         : type === 'SAVINGS'

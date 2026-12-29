@@ -19,6 +19,7 @@ export function createDemoTimeline() {
       const generatedAt = coveredThrough + 'T12:00:00Z';
       const purchases = [
         { bookedOn: '2026-12-02', amount: -320, label: 'Netto' },
+        { bookedOn: '2026-12-03', amount: -49.5, label: 'DSB APP' },
         { bookedOn: '2026-12-04', amount: -180, label: 'Cinema' },
         { bookedOn: '2026-12-07', amount: -600, label: 'Indboforsikring' },
       ];
@@ -43,6 +44,12 @@ export function createDemoTimeline() {
                   bookedOn: `2026-${month}-07`,
                   amount: -600,
                   label: 'Indboforsikring',
+                },
+                {
+                  id: 'transport-' + month,
+                  bookedOn: `2026-${month}-08`,
+                  amount: month === '09' ? -86.11 : month === '10' ? -120 : -99,
+                  label: month === '09' ? 'UBER BV' : 'DSB APP',
                 },
                 {
                   id: 'leisure-' + month,

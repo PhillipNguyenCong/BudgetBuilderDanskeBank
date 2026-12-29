@@ -23,6 +23,7 @@ const historyReviewSchema = z.strictObject({
   id: IdSchema,
   label: z.string(),
   amountOere: NonNegativeOereSchema.nullable(),
+  category: z.enum(['GROCERIES', 'TRANSPORTATION', 'FUN', 'FIXED_EXPENSE']).optional(),
   reason: z.string(),
 });
 const historyMonthSchema = z.strictObject({
@@ -30,6 +31,7 @@ const historyMonthSchema = z.strictObject({
   to: DateSchema,
   complete: z.boolean(),
   groceriesOere: NonNegativeOereSchema,
+  transportationOere: NonNegativeOereSchema.optional(),
   funOere: NonNegativeOereSchema,
   fixedExpensesOere: NonNegativeOereSchema,
   review: z.array(historyReviewSchema),
@@ -49,6 +51,7 @@ export const BillSuggestionsSchema = z.strictObject({
       to: DateSchema,
       completeMonths: z.number().int().min(1).max(12),
       groceriesOere: NonNegativeOereSchema,
+      transportationOere: NonNegativeOereSchema.optional(),
       funOere: NonNegativeOereSchema,
       excludedOere: NonNegativeOereSchema,
       requiresReview: z.literal(true).optional(),

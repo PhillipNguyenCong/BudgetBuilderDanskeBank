@@ -269,7 +269,8 @@ it('US-04: partial-only evidence is visible alongside the provisional estimate',
   await press('How we calculated this');
   expect(await screen.findByText(/Partial month · observed only/)).toBeVisible();
   expect(screen.getByText(/Groceries 125 kr/)).toBeVisible();
-  await press('Review transactions (1)');
+  expect(screen.queryByText('Review transactions (1)')).toBeNull();
+  await press('Missing amounts (1)');
   expect(screen.getByText(/Unknown merchant · Amount unknown/)).toBeVisible();
   expect(screen.getByLabelText('Groceries row 1 amount in DKK')).toHaveDisplayValue('1901');
   expect(submit).not.toHaveBeenCalled();

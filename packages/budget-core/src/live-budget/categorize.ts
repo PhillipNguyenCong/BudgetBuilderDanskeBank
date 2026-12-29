@@ -1,4 +1,5 @@
 import type { BillSuggestion, Transaction } from '@budget-builder/contracts';
+import { variableTransportation, transportPass } from './transportation.js';
 import { billMatchScore } from '../bills/matching.js';
 import { predictedSpendingMerchant, spendingMerchant, type MerchantPredictor } from './merchant.js';
 
@@ -16,6 +17,8 @@ export function categorizePurchase(
       billId: confirmedBillId,
       reason: 'Automatically matched the saved bill merchant connection.',
     } as const;
+  if (variableTransportation(tx))
+    return { category: 'TRANSPORTATION', reason: 'Recognized a transportation purchase.' } as const;
   const bills = suggestions.filter((b) => billMatchScore(tx, b.match) > 0);
   if (bills.length) {
     const bill = bills[0]!;
@@ -38,6 +41,11 @@ export function categorizePurchase(
       reason: 'Possible bill. Review the agreement and payment frequency.',
     } as const;
   }
+  if (transportPass(tx))
+    return {
+      category: 'NEEDS_REVIEW',
+      reason: 'Possible commuter pass. Confirm the payment frequency.',
+    } as const;
   const lookup = spendingMerchant(tx);
   const category = lookup ?? predictedSpendingMerchant(tx, predict);
   return {

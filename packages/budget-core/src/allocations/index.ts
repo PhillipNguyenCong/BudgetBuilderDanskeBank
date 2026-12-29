@@ -83,7 +83,7 @@ export function allocateAutoBudget(
 export function allocateFromSpendingHistory(
   incomeOere: number,
   bills: readonly { amountOere: number; frequency?: BillFrequency | undefined }[],
-  history: { groceriesOere: number; funOere: number },
+  history: { groceriesOere: number; transportationOere?: number; funOere: number },
 ) {
   if (!Number.isSafeInteger(incomeOere) || incomeOere <= 0)
     throw new AutoAllocationError('INVALID_INCOME');
@@ -93,14 +93,16 @@ export function allocateFromSpendingHistory(
   const available = incomeOere - fixedExpensesOere;
   if (available < 0) return { shortfallOere: -available } as const;
   const groceriesOere = Math.min(available, history.groceriesOere);
-  const funOere = Math.min(available - groceriesOere, history.funOere);
+  const transportationOere = Math.min(available - groceriesOere, history.transportationOere ?? 0);
+  const funOere = Math.min(available - groceriesOere - transportationOere, history.funOere);
   return {
     split: 'HISTORY',
     incomeOere,
     fixedExpensesOere,
     groceriesOere,
     funOere,
-    savingsOere: available - groceriesOere - funOere,
+    ...(history.transportationOere !== undefined ? { transportationOere } : {}),
+    savingsOere: available - groceriesOere - transportationOere - funOere,
   } as const;
 }
 
@@ -180,4 +182,13 @@ export function proposeSavingsUpdate(plan: BudgetPlan, potId: string, rowId: str
     beforePotOere,
     afterPotOere: beforePotOere + totals.unallocatedOere,
   };
+}
+
+/** Preserve a manually entered transportation allowance during explicit auto allocation. */
+export function reserveTransportation(incomeOere: number, amounts: readonly number[]) {
+  if (amounts.some((a) => !Number.isSafeInteger(a) || a < 0))
+    throw new AutoAllocationError('INVALID_INCOME');
+  const transportationOere = total([...amounts]);
+  if (transportationOere >= incomeOere) throw new AutoAllocationError('BILLS_EXCEED_CAPACITY');
+  return { transportationOere, remainingIncomeOere: incomeOere - transportationOere };
 }

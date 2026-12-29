@@ -109,6 +109,9 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           {Object.entries({
             Bills: outcome.allocation.fixedExpensesOere,
             Groceries: outcome.allocation.groceriesOere,
+            ...(outcome.allocation.transportationOere !== undefined
+              ? { Transportation: outcome.allocation.transportationOere }
+              : {}),
             Fun: outcome.allocation.funOere,
             Savings: outcome.allocation.savingsOere,
           }).map(([label, value]) => (
@@ -122,6 +125,9 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
               <AppText variant="label">{formatDkk(value)}</AppText>
             </View>
           ))}
+          {outcome.usedFallback && outcome.allocation.transportationOere !== undefined ? (
+            <AppText>Transportation was reserved before splitting the remaining income.</AppText>
+          ) : null}
           {outcome.usedFallback ? (
             <AppText accessibilityRole="alert">
               Provisional estimate. There is not enough reliable monthly history, so we used your
@@ -153,6 +159,13 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
           ) : null}
           {outcome.allocation.fixedExpensesOere === 0 ? (
             <AppText>No bill amounts were found. Check for missing bills before saving.</AppText>
+          ) : null}
+          {outcome.history?.transportationOere &&
+          outcome.history.transportationOere > (outcome.allocation.transportationOere ?? 0) ? (
+            <AppText accessibilityRole="alert">
+              Transportation is below the historical amount of{' '}
+              {formatDkk(outcome.history.transportationOere)}.
+            </AppText>
           ) : null}
           {outcome.history &&
           (outcome.history.funOere > outcome.allocation.funOere ||

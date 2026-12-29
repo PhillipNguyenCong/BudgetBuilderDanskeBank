@@ -1,6 +1,7 @@
 import { inferCarExpenseKind } from '../allocations/car-expenses.js';
 import type { billPredictor } from './model.js';
 import { reconcileTransactions } from '../live-budget/reconcile.js';
+import { variableTransportation, transportPass } from '../live-budget/transportation.js';
 import { spendingMerchant } from '../live-budget/merchant.js';
 import { createHash } from 'node:crypto';
 import type {
@@ -88,6 +89,7 @@ export function discoverBills(input: {
       !record.selected ||
       tx.status === 'CANCELLED' ||
       spendingMerchant(tx) ||
+      variableTransportation(tx) ||
       (tx.date && tx.date < (input.analysisStart ?? priorLookback))
     )
       continue;
@@ -172,6 +174,7 @@ export function discoverBills(input: {
       known ||
       evidence.some(
         (record) =>
+          transportPass(record) ||
           inferCarExpenseKind({ label: record.text + ' ' + (record.counterparty ?? '') }) ===
             'INSPECTION' ||
           /forsikring|insurance|abonnement|subscription|ejerafgift/i.test(

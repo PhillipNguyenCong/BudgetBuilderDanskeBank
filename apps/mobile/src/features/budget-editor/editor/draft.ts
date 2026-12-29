@@ -13,11 +13,11 @@ export type DraftRow = Row & {
 };
 export type DraftWidget = Omit<BudgetPlan['income'], 'rows'> & {
   type: 'INCOME' | BudgetPlan['pots'][number]['type'];
-  purpose?: 'GROCERIES' | 'FUN';
+  purpose?: 'GROCERIES' | 'TRANSPORTATION' | 'FUN';
   rows: DraftRow[];
   rollover?: Extract<BudgetPlan['pots'][number], { type: 'SPENDING' }>['rollover'];
 };
-export type Draft = { name: string; widgets: DraftWidget[] };
+export type Draft = { transportationDismissed?: boolean; name: string; widgets: DraftWidget[] };
 
 export function amountText(amountOere: number): string {
   const amount = BigInt(amountOere);

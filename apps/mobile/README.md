@@ -169,3 +169,9 @@ Creation has two steps. Allocate the complete income on Step 1 and tap Next once
 Setup fields with keyboard confirmation share their raw draft value with an editable bubble next to OK above the keyboard. The source field scrolls only when obscured, with 24-point clearance above the keyboard editor and temporary bottom padding for the lowest fields. OK ends editing and retains the existing blur-based allocation updates.
 
 In the default synthetic backend, **More → Demo timeline** offers **Next day**, a delayed-data scenario and **Reset demo date**. Return to Budget after making a change. The demo starts on 1 December 2026 with zero purchases and reveals example purchases on 2, 4 and 7 December.
+
+### Transportation (US-04, US-06, US-13)
+
+Create or edit a budget and use **Add Transportation** below the widgets. The optional spending pot has a weekly guide and supports rollover. A history-based draft can suggest it automatically. Removing the pot requires confirmation, keeps unrelated amounts intact and leaves the released money for manual redistribution. Auto Budget reserves a manually entered transportation amount before allocating the rest. The synthetic December timeline includes a DSB ticket on December 3.
+
+**Missing amounts** in spending history shows unavailable amounts separately. Recognizable merchants can still have a category. Missing amounts do not affect spending totals or appear as category-only notifications.

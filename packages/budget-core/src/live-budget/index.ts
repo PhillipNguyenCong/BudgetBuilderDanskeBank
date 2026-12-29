@@ -1,3 +1,4 @@
+import { variableTransportation } from './transportation.js';
 import { categorizePurchase } from './categorize.js';
 import type { BillSuggestion } from '@budget-builder/contracts';
 import type { MerchantPredictor } from './merchant.js';
@@ -141,7 +142,10 @@ function classify(input: SnapshotInput): ActivityDraft[] {
           (!target || target.type === 'SAVINGS' || tx.direction !== 'CREDIT')) ||
         (kind === 'CREDIT' && tx.direction !== 'CREDIT')
       ) {
-        kind = 'UNKNOWN';
+        const orphanedDebit =
+          kind === 'EXPENSE' && tx.direction === 'DEBIT' && !tx.transferEvidence;
+        kind = orphanedDebit ? 'EXPENSE' : 'UNKNOWN';
+        ambiguous = orphanedDebit;
         potId = null;
         reason = 'The saved correction no longer has an eligible target or direction.';
       }
@@ -165,22 +169,26 @@ function classify(input: SnapshotInput): ActivityDraft[] {
       reason = 'Money in is separate from spending; it is not automatically a refund or salary.';
     } else if (tx.direction === 'DEBIT') {
       const description = `${tx.text} ${tx.counterparty ?? ''}`;
-      const billMatches = input.plan.pots.flatMap((pot) =>
-        pot.type === 'FIXED_EXPENSE'
-          ? pot.rows.map((row) => ({
-              potId: pot.id,
-              rowId: row.id,
-              score: billMatchScore(
-                tx,
-                row.match ?? {
-                  merchantKeys: billMerchantKeys({ text: row.label, counterparty: null }).filter(
-                    (key) => key.startsWith('known:'),
+      const trip = variableTransportation(tx);
+      const billMatches = trip
+        ? []
+        : input.plan.pots.flatMap((pot) =>
+            pot.type === 'FIXED_EXPENSE'
+              ? pot.rows.map((row) => ({
+                  potId: pot.id,
+                  rowId: row.id,
+                  score: billMatchScore(
+                    tx,
+                    row.match ?? {
+                      merchantKeys: billMerchantKeys({
+                        text: row.label,
+                        counterparty: null,
+                      }).filter((key) => key.startsWith('known:')),
+                    },
                   ),
-                },
-              ),
-            }))
-          : [],
-      );
+                }))
+              : [],
+          );
       const bestScore = Math.max(0, ...billMatches.map((match) => match.score));
       const best = billMatches.filter((match) => match.score > 0 && match.score === bestScore);
       if (best.length === 1) {
@@ -199,6 +207,7 @@ function classify(input: SnapshotInput): ActivityDraft[] {
         const found = input.plan.pots.filter(
           (pot) =>
             pot.type !== 'SAVINGS' &&
+            (!trip || pot.type !== 'FIXED_EXPENSE') &&
             ((pot.type === 'SPENDING' && matches(pot.name, description)) ||
               pot.rows.some((row) =>
                 !('match' in row) || !row.match ? matches(row.label, description) : false,
@@ -220,7 +229,9 @@ function classify(input: SnapshotInput): ActivityDraft[] {
             'subtype' in classified &&
             classified.category === 'NEEDS_REVIEW';
           const merchant =
-            classified.category === 'GROCERIES' || classified.category === 'FUN'
+            classified.category === 'GROCERIES' ||
+            classified.category === 'FUN' ||
+            classified.category === 'TRANSPORTATION'
               ? classified.category
               : null;
           const merchantPot = merchant && spending.find((pot) => pot.purpose === merchant);
@@ -231,7 +242,9 @@ function classify(input: SnapshotInput): ActivityDraft[] {
             : found.length
               ? 'Automatically matched a saved pot or bill label.'
               : merchant && !merchantPot
-                ? 'No matching spending category. Choose a category.'
+                ? merchant === 'TRANSPORTATION'
+                  ? 'Transportation purchase. Add Transportation in Edit budget or select another category.'
+                  : 'No matching spending category. Choose a category.'
                 : classified.reason;
         }
       }
@@ -344,6 +357,7 @@ export function calculateLiveBudgetSnapshot(input: SnapshotInput) {
           d.kind === 'EXPENSE' &&
           !d.potId &&
           d.transaction.status !== 'CANCELLED' &&
+          d.transaction.amountOere !== null &&
           d.transaction.date &&
           d.transaction.date <= input.date,
       )

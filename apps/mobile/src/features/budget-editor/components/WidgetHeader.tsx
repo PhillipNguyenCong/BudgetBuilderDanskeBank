@@ -36,9 +36,11 @@ export function WidgetHeader({
       <AppText variant="small" style={styles.description}>
         {widget.purpose === 'GROCERIES'
           ? 'Monthly groceries'
-          : widget.purpose === 'FUN'
-            ? 'Monthly fun'
-            : descriptions[widget.type]}
+          : widget.purpose === 'TRANSPORTATION'
+            ? 'Monthly transportation'
+            : widget.purpose === 'FUN'
+              ? 'Monthly fun'
+              : descriptions[widget.type]}
       </AppText>
     </View>
   );

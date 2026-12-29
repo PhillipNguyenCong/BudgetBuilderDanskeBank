@@ -256,3 +256,39 @@ test('US-04: median excludes partial periods, uncertain purchases and isolated b
     ],
   );
 });
+
+test('US-04: individual journeys remain variable, passes stay separate and missing fares are not zero', () => {
+  const journeys = ['DSB APP', 'UBER BV', 'DB BAHN', 'SJ AB'].map((text, i) =>
+    tx('trip' + i, '2026-08-03', text, 1100),
+  );
+  const transactions = [
+    ...journeys,
+    { ...tx('missing', '2026-08-05', 'DSB'), amountOere: null },
+    tx('food', '2026-08-06', 'Uber Eats'),
+    tx('pass', '2026-08-01', 'DSB Pendlerkort', 70000),
+  ];
+  const pass = {
+    ...discover([tx('rent1', '2026-07-01', 'Rent'), tx('rent2', '2026-08-01', 'Rent')])
+      .suggestions[0]!,
+    match: { merchantKeys: ['description:dsb pendlerkort'] },
+  };
+  const report = analyzeSpendingHistory({
+    accountId: 'account',
+    transactions,
+    bills: [pass],
+    date: '2026-08-31',
+    coverage: { from: '2026-08-01', to: '2026-08-31' },
+  });
+  assert.equal(report.spendingHistory?.transportationOere, 4400);
+  assert.equal(report.observedMonths[0]?.fixedExpensesOere, 70000);
+  assert.equal(
+    report.observedMonths[0]?.review.find((r) => r.id === 'missing')?.category,
+    'TRANSPORTATION',
+  );
+  assert.ok(report.observedMonths[0]?.review.some((r) => r.id === 'food'));
+  assert.equal(
+    discover(['07', '08', '09'].map((m) => tx(m, '2026-' + m + '-01', 'DSB APP'))).suggestions
+      .length,
+    0,
+  );
+});

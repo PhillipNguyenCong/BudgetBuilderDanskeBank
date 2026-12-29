@@ -2,7 +2,8 @@ import { AgentProposal } from './AgentProposal';
 import type { SalarySuggestion, BudgetPlan } from '@budget-builder/contracts';
 import { billIdentityKeys } from '@budget-builder/budget-core/bill-matching';
 import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
+import { addTransportation, removeTransportation } from '../editor/transportation';
+import { Alert, ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { TextField } from '../../../foundation/components/TextField';
 import { spacing } from '../../../foundation/theme/theme';
@@ -90,6 +91,7 @@ export function BudgetEditor({
     !!allocationResult.plan &&
     !allocationResult.error &&
     allocationResult.totals?.unallocatedOere === 0;
+  const transport = draft.widgets.find((w) => w.purpose === 'TRANSPORTATION');
   const activeOverlay = useRef<string | undefined>(undefined);
   const touchedBills = useRef(new Set<string>());
   const discovery = useBillSuggestions(loadBillSuggestions, (data, targetId, auto) => {
@@ -201,6 +203,28 @@ export function BudgetEditor({
               onAmountBlur={commitAmount}
               onAddRow={editingSaved ? addRow : undefined}
             />
+            {creationStep === 'allocate' || editingSaved ? (
+              <Button
+                variant="secondary"
+                disabled={busy || autoActive || !!overlay}
+                label={transport ? 'Remove Transportation' : 'Add Transportation'}
+                onPress={() => {
+                  if (!transport) return applyAllocation(addTransportation(draft));
+                  Alert.alert(
+                    'Remove Transportation?',
+                    'This removes the pot and its rollover settings from the draft. Redistribute the amount before saving. Trips may need review.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Remove',
+                        style: 'destructive',
+                        onPress: () => applyAllocation(removeTransportation(draft)),
+                      },
+                    ],
+                  );
+                }}
+              />
+            ) : null}
           </>
         ) : null}
         {inReview && allocationResult.plan && allocationResult.totals ? (

@@ -23,6 +23,7 @@ test('US-04/06: live local agent, synthetic streamed draft and explicit category
   }
   const p = await run('accounts/demo-account/budget-suggestions', {});
   assert.equal(p.source, 'LOCAL_AGENT');
+  assert.equal(p.allocation.transportationOere, 8611);
   const draft = createDraft(manualPlan());
   draft.name = 'Synthetic';
   draft.widgets[0].rows[0].input = amountText(p.allocation.incomeOere);
@@ -42,6 +43,12 @@ test('US-04/06: live local agent, synthetic streamed draft and explicit category
   const path = 'budgets/' + saved.id;
   const queue = async () =>
     (await api.get('/api/v1/' + path + '/activity?review=uncategorized').expect(200)).body;
+  const summary = (await api.get('/api/v1/' + path + '/spending').expect(200)).body;
+  const transport = saved.plan.pots.find((p) => p.purpose === 'TRANSPORTATION');
+  assert.equal(
+    summary.pots.find((p) => p.potId === transport.id).numbers.recordedSpendingOere,
+    4950,
+  );
   const page = await queue();
   assert.equal(page.items.length, 1);
   const record = page.items[0];

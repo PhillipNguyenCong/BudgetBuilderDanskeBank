@@ -24,6 +24,7 @@ export const BudgetSuggestionSchema = z.strictObject({
       incomeOere: NonNegativeOereSchema,
       fixedExpensesOere: NonNegativeOereSchema,
       groceriesOere: NonNegativeOereSchema,
+      transportationOere: NonNegativeOereSchema.optional(),
       funOere: NonNegativeOereSchema,
       savingsOere: NonNegativeOereSchema,
     })

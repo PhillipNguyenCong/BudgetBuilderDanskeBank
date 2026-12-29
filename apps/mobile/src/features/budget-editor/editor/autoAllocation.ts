@@ -1,5 +1,7 @@
+import { addTransportation } from './transportation';
 import {
   allocateAutoBudget,
+  reserveTransportation,
   allocateFromSpendingHistory,
   AutoAllocationError,
   calculateAllocationProgress,
@@ -53,7 +55,7 @@ export function createAutoAllocationDraft(
   dismissed: string[],
 ) {
   const incomeOere = autoAllocationIncome(draft);
-  const next = prepareAutoBills(draft, data, dismissed);
+  let next = prepareAutoBills(draft, data, dismissed);
   let incompleteBills = 0;
   const bills = next.widgets
     .filter((widget) => widget.type === 'FIXED_EXPENSE')
@@ -71,35 +73,69 @@ export function createAutoAllocationDraft(
       return [{ amountOere: parsed.amount, frequency: row.frequency }];
     });
   const history = data.spendingHistory?.requiresReview ? null : data.spendingHistory;
+  const existing = next.widgets.find((w) => w.purpose === 'TRANSPORTATION');
+  let reserved;
+  if (existing?.rows.some((row) => row.input.trim())) {
+    const amounts = existing.rows.map((row) => {
+      const parsed = parseAmount(row);
+      if (parsed.amount === undefined)
+        throw new Error('Complete the Transportation amounts first.');
+      return parsed.amount;
+    });
+    try {
+      reserved = reserveTransportation(incomeOere, amounts);
+    } catch {
+      throw new Error('Review Transportation before allocating the remaining income.');
+    }
+  }
+  const preserved = !!reserved;
+  const available = reserved?.remainingIncomeOere ?? incomeOere;
+  const suggestedTransport =
+    draft.transportationDismissed || preserved ? undefined : history?.transportationOere;
   let proposal;
   try {
     proposal = history
-      ? allocateFromSpendingHistory(incomeOere, bills, history)
-      : allocateAutoBudget(incomeOere, bills);
+      ? allocateFromSpendingHistory(available, bills, {
+          ...history,
+          transportationOere: suggestedTransport ?? 0,
+        })
+      : allocateAutoBudget(available, bills);
   } catch (error) {
     if (!(error instanceof AutoAllocationError) || error.code !== 'BILLS_EXCEED_CAPACITY')
       throw new Error(
         'The combined bill amounts are too large. Review your bills before trying again.',
       );
-    proposal = allocateFromSpendingHistory(incomeOere, bills, {
+    proposal = allocateFromSpendingHistory(available, bills, {
       groceriesOere: incomeOere,
       funOere: 0,
     });
   }
-  const shortfallOere = proposal.split === undefined ? proposal.shortfallOere : 0;
-  const allocation =
-    proposal.split === undefined
-      ? {
-          split: 'BILLS_FIRST' as const,
-          incomeOere,
-          fixedExpensesOere: incomeOere + proposal.shortfallOere,
-          groceriesOere: 0,
-          funOere: 0,
-          savingsOere: 0,
-        }
-      : !history && proposal.split === 'HISTORY'
-        ? { ...proposal, split: 'BILLS_FIRST' as const }
-        : proposal;
+  const shortfallOere = !('split' in proposal) ? proposal.shortfallOere : 0;
+  const base = !('split' in proposal)
+    ? {
+        split: 'BILLS_FIRST' as const,
+        incomeOere,
+        fixedExpensesOere: available + proposal.shortfallOere,
+        groceriesOere: 0,
+        funOere: 0,
+        savingsOere: 0,
+      }
+    : !history && proposal.split === 'HISTORY'
+      ? { ...proposal, split: 'BILLS_FIRST' as const }
+      : proposal;
+
+  const transportationOere =
+    reserved?.transportationOere ??
+    (suggestedTransport !== undefined
+      ? 'transportationOere' in base
+        ? base.transportationOere
+        : 0
+      : undefined);
+  const allocation = { ...base, incomeOere, transportationOere };
+  if (transportationOere !== undefined && !existing) next = addTransportation(next);
+  const transport = next.widgets.find((w) => w.purpose === 'TRANSPORTATION');
+  if (transport && !preserved && (transport.rows.length !== 1 || transportationOere === undefined))
+    throw new Error('Enter Transportation amounts before auto allocation.');
   const groceries = next.widgets.find(
     (widget) => widget.type === 'SPENDING' && widget.purpose === 'GROCERIES',
   );
@@ -119,6 +155,8 @@ export function createAutoAllocationDraft(
     [fun.id, allocation.funOere],
     [savings[0]!.id, allocation.savingsOere],
   ]);
+  if (transport && !preserved && transportationOere !== undefined)
+    amounts.set(transport.id, transportationOere);
   return {
     allocation,
     shortfallOere,

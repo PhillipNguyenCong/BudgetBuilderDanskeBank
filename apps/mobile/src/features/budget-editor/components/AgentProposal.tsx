@@ -59,6 +59,7 @@ export function AgentProposal({
         a.incomeOere !== allocation.incomeOere ||
         a.fixedExpensesOere !== allocation.fixedExpensesOere ||
         a.groceriesOere !== allocation.groceriesOere ||
+        a.transportationOere !== allocation.transportationOere ||
         a.funOere !== allocation.funOere ||
         a.savingsOere !== allocation.savingsOere
       )
@@ -128,6 +129,9 @@ export function AgentProposal({
                   ['Income', allocation.incomeOere],
                   ['Fixed expenses', allocation.fixedExpensesOere],
                   ['Groceries', allocation.groceriesOere],
+                  ...(allocation.transportationOere !== undefined
+                    ? [['Transportation', allocation.transportationOere] as const]
+                    : []),
                   ['Fun', allocation.funOere],
                   ['Savings', allocation.savingsOere],
                 ] as const

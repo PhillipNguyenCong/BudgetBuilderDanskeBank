@@ -88,3 +88,22 @@ test('US-04: history funds bills first and reduces Fun before Groceries', () => 
   });
   assert.deepEqual(allocateFromSpendingHistory(10000, bills, history), { shortfallOere: 10001 });
 });
+
+test('US-04: transportation fits after groceries and before discretionary fun', () => {
+  assert.deepEqual(
+    allocateFromSpendingHistory(10000, [{ amountOere: 2000 }], {
+      groceriesOere: 3000,
+      transportationOere: 2501,
+      funOere: 4000,
+    }),
+    {
+      split: 'HISTORY',
+      incomeOere: 10000,
+      fixedExpensesOere: 2000,
+      groceriesOere: 3000,
+      transportationOere: 2501,
+      funOere: 2499,
+      savingsOere: 0,
+    },
+  );
+});
