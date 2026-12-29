@@ -1,10 +1,10 @@
 import { budgetDateLabel, hasActivityCoverage, isHistorical } from './budgetMonth';
 import type { Budget } from '@budget-builder/contracts';
-import type { ComponentRef, RefObject } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, type ComponentRef, type RefObject } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../../foundation/components/AppText';
 import { Button } from '../../../foundation/components/Button';
-import { spacing } from '../../../foundation/theme/theme';
+import { colors, spacing } from '../../../foundation/theme/theme';
 import type { SpendingState } from '../hooks/useSpendingSummary';
 import { SavedBudgetHeading } from './SavedBudgetHeading';
 import { SnapshotNotice } from './SnapshotNotice';
@@ -15,6 +15,7 @@ import { OverviewTransactions } from '../containers/OverviewTransactions';
 import { SpendingProgress } from './SpendingProgress';
 import { AllocationDashboard } from './AllocationDashboard';
 import { HistoricalBudgetRecap } from './HistoricalBudgetRecap';
+import { spendingPeriods, type SpendingPeriod } from './spendingGuide';
 
 export function SavedBudgetOverview({
   budget,
@@ -37,6 +38,7 @@ export function SavedBudgetOverview({
   onOpenUndated?: ((budgetId: string) => void) | undefined;
   onOpenActivity?: ((budgetId: string) => void) | undefined;
 }) {
+  const [period, setPeriod] = useState<SpendingPeriod>('Daily');
   const summary = spending.status === 'ready' ? spending.data : undefined;
   const hasActivity = !!summary && hasActivityCoverage(summary);
   const historical = !!summary && isHistorical(summary);
@@ -77,7 +79,26 @@ export function SavedBudgetOverview({
           historical ? (
             <HistoricalBudgetRecap summary={spending.data} hasActivity={hasActivity} />
           ) : (
-            <SpendingProgress summary={spending.data} hasActivity={hasActivity} />
+            <>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Spending budget period"
+                style={styles.periods}
+              >
+                {spendingPeriods.map((option) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: period === option }}
+                    onPress={() => setPeriod(option)}
+                    style={[styles.period, period === option && styles.selectedPeriod]}
+                  >
+                    <AppText variant="label">{option}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+              <SpendingProgress summary={spending.data} hasActivity={hasActivity} period={period} />
+            </>
           )
         ) : spending.status === 'loading' ? (
           <AppText>Loading spending guidance…</AppText>
@@ -150,6 +171,7 @@ export function SavedBudgetOverview({
         <AllocationDashboard
           budget={budget}
           summary={summary}
+          period={period}
           hasActivity={hasActivity}
           onOpenPot={onOpenPot}
         />
@@ -184,5 +206,18 @@ export function SavedBudgetOverview({
 }
 const styles = StyleSheet.create({
   content: { gap: spacing.medium },
+  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  period: {
+    flexGrow: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.medium,
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  selectedPeriod: { backgroundColor: colors.tint, borderColor: colors.blue },
   dashboard: { gap: spacing.medium },
 });
