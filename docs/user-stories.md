@@ -223,7 +223,7 @@ Requirements: FR-09. Personas: P-01, P-02.
 
 ### Acceptance criteria
 
-1. Each spending pot offers optional automatic rollover on the second creation step, alongside a read-only budget overview. It is off until enabled; enabling it requires `TO_SAVINGS` or `TO_NEXT_MONTH`. The customer can skip setup and change or disable automation later.
+1. Each spending pot offers optional automatic rollover on the second creation step, alongside a read-only budget overview. New budgets preselect `TO_SAVINGS` when a single savings pot is available. Before saving, the customer can choose `TO_NEXT_MONTH` or Keep unallocated. The customer can change or disable automation later.
 2. `TO_SAVINGS` requires a selected savings subaccount within the same account. A missing or ineligible target prevents saving that preference and is explained.
 3. `TO_NEXT_MONTH` adds positive leftovers to the same spending pot’s next monthly allocation; it does not replace that allocation.
 4. Reopening the budget shows whether automation is enabled, the saved choice and any target. A failed save preserves input and reports the failure without implying the preference changed.

@@ -16,7 +16,7 @@ import { BudgetSetupError } from '../components/BudgetSetupError';
 import { BudgetSetupLoading } from '../components/BudgetSetupLoading';
 import { CreationHeader } from '../components/CreationHeader';
 import { SaveRecoveryFeedback } from '../components/SaveRecoveryFeedback';
-import { manualPlan } from '../editor/manualPlan';
+import { manualPlan, withDefaultSavingsRollover } from '../editor/manualPlan';
 import {
   creationServices,
   useBudgetCreation,
@@ -68,7 +68,7 @@ export function CreateBudgetScreen({
   function fillDraft(plan: BudgetPlan, preference: BudgetPreference) {
     setGenerated((previous) => ({
       preference,
-      plan: { ...plan, name: editedName.current ?? plan.name },
+      plan: withDefaultSavingsRollover({ ...plan, name: editedName.current ?? plan.name }),
       revision: (previous?.revision ?? 0) + 1,
     }));
     onDirty();

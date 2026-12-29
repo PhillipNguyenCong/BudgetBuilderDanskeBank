@@ -2,7 +2,7 @@ import type { BudgetPlan } from '@budget-builder/contracts';
 
 /** Structural template only. The editor clears every amount before showing this draft. */
 export function manualPlan(): BudgetPlan {
-  return {
+  return withDefaultSavingsRollover({
     name: '',
     income: {
       id: 'income',
@@ -44,5 +44,19 @@ export function manualPlan(): BudgetPlan {
         rows: [{ id: 'savings-row', label: 'Monthly saving', amountOere: 0 }],
       },
     ],
+  });
+}
+
+export function withDefaultSavingsRollover(plan: BudgetPlan): BudgetPlan {
+  const savings = plan.pots.filter((pot) => pot.type === 'SAVINGS');
+  if (savings.length !== 1) return plan;
+  const targetPotId = savings[0]!.id;
+  return {
+    ...plan,
+    pots: plan.pots.map((pot) =>
+      pot.type === 'SPENDING' && !pot.rollover.enabled
+        ? { ...pot, rollover: { enabled: true, destination: 'TO_SAVINGS', targetPotId } }
+        : pot,
+    ),
   };
 }

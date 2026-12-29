@@ -330,6 +330,20 @@ it('US-03: Auto Budget fills an editable draft and only explicit creation saves 
     saved.totals.unallocatedOere;
   plan.income.rows[0]!.amountOere -= 630000;
   plan.income.rows.push({ id: 'su', label: 'SU grant', amountOere: 630000 });
+  for (const [id, name, purpose] of [
+    ['groceries', 'Groceries', 'GROCERIES'],
+    ['transportation', 'Transportation', 'TRANSPORTATION'],
+  ] as const) {
+    plan.pots.push({
+      id: id + '-pot',
+      name,
+      purpose,
+      type: 'SPENDING',
+      color: 'SKY',
+      rows: [{ id: id + '-row', label: name, amountOere: 0 }],
+      rollover: { enabled: false, destination: null, targetPotId: null },
+    });
+  }
   const api = { ...services(), generateDraft: jest.fn(async () => plan) };
   const callbacks = { ...props(api), services: api };
   await render(<CreateBudgetScreen {...callbacks} />);
@@ -356,6 +370,9 @@ it('US-03: Auto Budget fills an editable draft and only explicit creation saves 
   await fireEvent.changeText(screen.getByLabelText('Savings row 1 amount in DKK'), '4100');
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(api.create).not.toHaveBeenCalled();
+  for (const name of ['Groceries', 'Transportation', 'Spending budget']) {
+    expect(screen.getByRole('radio', { name: name + ': Add to savings' })).toBeChecked();
+  }
   await fireEvent.press(screen.getByRole('button', { name: 'Create budget' }));
   expect(api.create).toHaveBeenCalledWith(
     'demo-account',
@@ -366,5 +383,8 @@ it('US-03: Auto Budget fills an editable draft and only explicit creation saves 
   expect(submittedPlan?.pots.find((pot) => pot.id === 'spending')?.rows[0]?.amountOere).toBe(
     790000,
   );
+  expect(
+    submittedPlan?.pots.filter((pot) => pot.type === 'SPENDING').map((pot) => pot.rollover),
+  ).toEqual(Array(3).fill({ enabled: true, destination: 'TO_SAVINGS', targetPotId: 'savings' }));
   expect(callbacks.onCreated).toHaveBeenCalledWith(saved);
 });

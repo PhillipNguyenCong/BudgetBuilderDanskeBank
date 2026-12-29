@@ -16,7 +16,7 @@ const select = (label: string, name = 'Fun budget') =>
 it('stores next-month and off preferences only on explicit creation, without changing allocations', async () => {
   const submit = jest.fn();
   await render(<BudgetEditor initialPlan={plan()} onSubmit={submit} />);
-  expect(screen.getByRole('radio', { name: 'Fun budget: Keep unallocated' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Fun budget: Add to savings' })).toBeChecked();
   expect(
     screen.getByText('Saved preference only. Automatic month-end processing is not available yet.'),
   ).toBeVisible();
@@ -35,11 +35,10 @@ it('stores next-month and off preferences only on explicit creation, without cha
   ).toEqual({ enabled: false, destination: null, targetPotId: null });
 });
 
-it('selects the sole savings target after choosing savings, and clears it for carry-forward', async () => {
+it('saves the default savings target and clears it for carry-forward', async () => {
   const submit = jest.fn();
   await render(<BudgetEditor initialPlan={plan()} onSubmit={submit} />);
-  await select('Add to savings');
-  expect(screen.getByText('Savings destination: Savings')).toBeVisible();
+  expect(screen.getAllByText('Savings destination: Savings')).toHaveLength(2);
   await fireEvent.press(screen.getByRole('button', { name: 'Create budget' }));
   expect(
     submit.mock.calls[0][0].pots.find((p: { id: string }) => p.id === 'spending').rollover,
@@ -66,6 +65,7 @@ it('requires an explicit target when multiple savings pots exist', async () => {
     rows: [{ id: 'holiday-row', label: 'Holiday', amountOere: 0 }],
   });
   await render(<BudgetEditor initialPlan={value} onSubmit={jest.fn()} />);
+  await select('Keep unallocated');
   await select('Add to savings');
   expect(screen.getByText('Select a savings pot in this budget.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create budget' })).toBeDisabled();
@@ -93,6 +93,11 @@ it('keeps stored spending rules independent and preserves inputs on rerender', a
 it('disables unavailable savings and never fixes an overspent draft by selecting a rule', async () => {
   const value = plan();
   value.pots = value.pots.filter((p) => p.type !== 'SAVINGS');
+  for (const pot of value.pots) {
+    if (pot.type === 'SPENDING') {
+      pot.rollover = { enabled: false, destination: null, targetPotId: null };
+    }
+  }
   value.income.rows[0]!.amountOere = 10000;
   await render(<BudgetEditor initialPlan={value} onSubmit={jest.fn()} />);
   expect(screen.getByRole('radio', { name: 'Fun budget: Add to savings' })).toBeDisabled();
