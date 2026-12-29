@@ -323,3 +323,48 @@ it('US-03: Android Back returns to allocation without discarding the review draf
     subscription.mockRestore();
   }
 });
+
+it('US-03: Auto Budget fills an editable draft and only explicit creation saves it', async () => {
+  const plan = structuredClone(saved.plan);
+  plan.pots.find((pot) => pot.type === 'SAVINGS')!.rows[0]!.amountOere +=
+    saved.totals.unallocatedOere;
+  plan.income.rows[0]!.amountOere -= 630000;
+  plan.income.rows.push({ id: 'su', label: 'SU grant', amountOere: 630000 });
+  const api = { ...services(), generateDraft: jest.fn(async () => plan) };
+  const callbacks = { ...props(api), services: api };
+  await render(<CreateBudgetScreen {...callbacks} />);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Auto Budget' }));
+  expect(screen.getByRole('radio', { name: 'Balanced' })).toBeChecked();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(api.generateDraft).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Auto Budget' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Saving' }));
+  await fireEvent.press(screen.getByRole('button', { name: /Monthly estimates/ }));
+  await fireEvent.changeText(screen.getByLabelText('Confirmed extra pay in DKK'), '500,25');
+  await fireEvent.press(screen.getByRole('button', { name: 'Fill budget' }));
+  expect(api.generateDraft).toHaveBeenCalledWith(
+    'demo-account',
+    expect.any(AbortSignal),
+    'Saving',
+    { extraIncomeOere: 50025 },
+  );
+  expect(api.create).not.toHaveBeenCalled();
+  expect(callbacks.onCreated).not.toHaveBeenCalled();
+  expect(screen.getByLabelText(/SU grant, row 2 amount in DKK/)).toHaveDisplayValue('6.300');
+  await fireEvent.changeText(screen.getByLabelText('Budget name'), 'Edited auto budget');
+  await fireEvent.changeText(screen.getByLabelText('Spending budget row 1 amount in DKK'), '7900');
+  await fireEvent.changeText(screen.getByLabelText('Savings row 1 amount in DKK'), '4100');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  expect(api.create).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Create budget' }));
+  expect(api.create).toHaveBeenCalledWith(
+    'demo-account',
+    expect.objectContaining({ name: 'Edited auto budget' }),
+    expect.any(AbortSignal),
+  );
+  const submittedPlan = api.create.mock.calls[0]?.[1];
+  expect(submittedPlan?.pots.find((pot) => pot.id === 'spending')?.rows[0]?.amountOere).toBe(
+    790000,
+  );
+  expect(callbacks.onCreated).toHaveBeenCalledWith(saved);
+});

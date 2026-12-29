@@ -68,12 +68,9 @@ export function BudgetInfoOverlay({
             </AppText>
             <AppText variant="heading">Create Auto Budget</AppText>
             <AppText>
-              Confirm to include detected bills and replace groceries, fun and savings allocations.
-              Bills and groceries share 50% of income, Fun gets 30%, and Savings gets 20%. If bills
-              exceed 50%, they share 85% with groceries instead, with 5% for Fun and 10% for
-              Savings. Actual bills stay unchanged; groceries receives the remainder. Bills above
-              85% or incomplete bill data prevent auto allocation. The result is editable and is
-              saved only with Create budget on the review page.
+              Choose Saving, Balanced or Spending. We cover bills, groceries and transport first.
+              Your choice adjusts Fun and Savings. Limited history can lead to provisional amounts.
+              Review and edit the draft before selecting Create budget.
             </AppText>
             <AppText variant="heading">Left to allocate</AppText>
             <AppText>

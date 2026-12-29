@@ -26,7 +26,7 @@ export function WidgetAmount({
     <>
       {!fixed && widget.rows.length === 0 && onAddRow ? (
         <Button label={`Add amount to ${name}`} variant="secondary" onPress={onAddRow} />
-      ) : !fixed && (widget.rows.length === 1 || onAddRow) ? (
+      ) : !fixed && (widget.rows.length === 1 || widget.type === 'INCOME' || onAddRow) ? (
         widget.rows.map((row, index) => (
           <TextField
             key={row.id}

@@ -8,8 +8,8 @@ Status: agreed customer-flow baseline with implementation status checked against
 | ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | US-01 | Open Budget through Home / Budget / Cards / More          | Implemented navigation and saved-budget routing; device checks pending                                                                                                                                                      |
 | US-02 | Understand the introduction and start setup               | Implemented empty introduction and returning-customer saved-plan routing                                                                                                                                                    |
-| US-03 | Select one account, review and create a budget            | Manual native creation/save/reopen implemented; local agent proposals available for review                                                                                                                                        |
-| US-04 | Review initial AI suggestions and edit allocation widgets | Manual widgets, save integration and on-demand deterministic bill discovery implemented; local agent proposals implemented                                                                                                 |
+| US-03 | Select one account, review and create a budget            | Manual native creation/save/reopen implemented; local agent proposals available for review                                                                                                                                  |
+| US-04 | Review initial AI suggestions and edit allocation widgets | Manual widgets, save integration and on-demand deterministic bill discovery implemented; local agent proposals implemented                                                                                                  |
 | US-05 | Understand and plan irregular bills                       | Partial: payment frequencies and monthly planning equivalents; dated scheduling and forecast payments pending                                                                                                               |
 | US-06 | View remaining spending and pot details                   | Partial: source-snapshot attribution, booked/pending/unconfirmed commitments, separate fixed-expense progress, spending guides, native pot/activity routes and corrections; actual rollover and historical balances pending |
 | US-07 | View a separate balance forecast                          | Planned: forecast calculation and native card pending                                                                                                                                                                       |
@@ -18,7 +18,7 @@ Status: agreed customer-flow baseline with implementation status checked against
 | US-10 | Understand data limitations and recover from errors       | Partial: normalization, API issues/coverage and native account loading/error states                                                                                                                                         |
 | US-11 | Set optional automatic rollover                           | Partial: native setup preferences and backend persistence; execution/month-end decisions pending                                                                                                                            |
 | US-12 | Review monthly results and rollover history               | Partial: reconstructed month views; persisted closed results, rollover history and fallback decisions pending                                                                                                               |
-| US-13 | Edit an existing budget without regenerating suggestions  | Partial: native editing and revision-controlled save available; pot configuration and closed history pending                                                                                                                                                       |
+| US-13 | Edit an existing budget without regenerating suggestions  | Partial: native editing and revision-controlled save available; pot configuration and closed history pending                                                                                                                |
 | US-14 | Save for an item after budget creation                    | Planned prototype extension: sample proposal only; domain/API and recommendation logic deferred                                                                                                                             |
 
 US-10 applies throughout. Figma is a design/prototype reference, not evidence of production behavior or device verification. The native manual flow now goes from **Create budget → account selection → Continue → manual setup → Create budget → saved-plan overview**. The user chose manual creation before AI integration; this staged delivery does not satisfy the initial-suggestion criteria of US-04. The separate offline sample preview still never saves. Physical-device checks remain pending.
@@ -75,7 +75,7 @@ Requirements: FR-01, FR-07. Personas: P-01, P-02.
 
 1. Create budget opens account selection. Show owned account names, masked identifiers, available balances and actual source-history coverage. An unknown balance is not zero.
 2. Select exactly one account. Accounts with existing budgets are disabled with a reason. Loading, no accounts, all accounts used, and failed account/eligibility reads have explicit states; errors offer Try again and cannot be interpreted as eligible accounts.
-3. Continue opens allocation editing in US-04, with manual entry or the explicitly confirmed Create Auto Budget action. Require a nonblank name, valid amounts/frequencies and exactly zero unallocated income before Next. Next opens a separate rollover-and-review page and never saves.
+3. Continue opens allocation editing in US-04, with manual entry or one-tap Auto Budget. Tapping Auto Budget fills the editable allocation draft. Only Create budget saves and opens the overview. Require a nonblank name, valid amounts/frequencies and exactly zero unallocated income before Next. Next opens a separate rollover-and-review page and never saves.
 4. On the review page, Create budget saves only the accepted plan after a valid rollover choice. The backend rechecks ownership and enforces one budget per account atomically, even if another request used the account after selection.
 5. A successful save opens the new budget overview, separate from other budgets. Failed saves preserve inputs and explain the problem; an occupied-account conflict cannot silently switch accounts.
 6. Header/platform Back from review returns to allocation without discarding inputs or rules. Leaving allocation retains discard protection. Back/cancel does not persist a budget. Loading requests are cancelled when leaving account selection. Account assignment becomes fixed once created; later edits follow US-13.
@@ -330,11 +330,13 @@ The [active-month Budget log](budget-log-story.md) replaces the month slider. Li
 
 As a customer, I want to assign purchases the classifier cannot place, so that my spending pots reflect my choices.
 
-- Above the budget title, show a notification only for unresolved, reconciled purchases on the linked account from the budget creation date (Copenhagen calendar day) through the current available snapshot. Include earlier active months, even when viewing a different month.
+- Above the budget title, always show a tappable notification widget, including a zero count. Its count covers unresolved, reconciled purchases on the linked account from the budget creation date (Copenhagen calendar day) through the current available snapshot. Include earlier active months, even when viewing a different month.
 - Count known debit amounts once in their month's overall spending or commitments, without guessing a pot. Exclude transfers, superseded or cancelled records, credits and unknown directions. Keep undated movements in their separate review.
-- Review newest first. Choose a spending or fixed expense pot, mark a transfer, or skip without writing. Refresh after confirmed saves and hide the card when none remain. Existing customer decisions take priority.
+- Review newest first. Choose a spending or fixed expense pot, mark a transfer, or skip without writing. Refresh after confirmed saves and keep the widget visible when none remain. Its popup shows an empty state at zero. Existing customer decisions take priority.
 
 ### US-04 / US-06 — Local budget agent
+
+The [one-tap flow](one-tap-auto-budget-story.md) replaces the separate draft acceptance UI for account-backed creation. The original delivery criteria below describe the earlier proposal flow.
 
 As a customer, I want a reviewable proposal from my spending history and help categorizing unfamiliar purchases, while keeping control over my plan.
 
@@ -344,6 +346,8 @@ As a customer, I want a reviewable proposal from my spending history and help ca
 
 ### US-04 / US-06 / US-13 — Transportation
 
-- Treat individual train, taxi and ride purchases as variable Transportation spending. Keep commuter agreements in fixed-expense discovery and distinguish delivery orders from rides. Customer corrections take priority.
-- Suggest an optional Transportation spending pot from eligible complete months. Users can add or remove it in creation and editing. Keep its purpose after renaming and preserve existing plans until saved.
+- Treat recognized fuel, pay-as-you-go vehicle charging, train, taxi and ride purchases as variable Transportation spending. Keep commuter agreements in fixed-expense discovery and distinguish delivery orders from rides. Customer corrections take priority.
+- Auto Budget includes an editable Transportation pot, using eligible spending history when available. Users can add it to drafts or older plans that lack it. Keep its purpose after renaming and preserve existing plans until saved.
 - Reserve monthly bills, then historical Groceries, Transportation and Fun in that order. Allocate the remainder to Savings. Disclose missing amounts separately and exclude them from numerical totals.
+
+See the [Auto Budget draft and transaction review criteria](one-tap-auto-budget-story.md) for the updated US-03, US-04 and US-06 flow.

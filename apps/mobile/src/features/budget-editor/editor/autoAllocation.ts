@@ -1,6 +1,7 @@
 import { addTransportation } from './transportation';
 import {
   allocateAutoBudget,
+  allocateBillsFirst,
   reserveTransportation,
   allocateFromSpendingHistory,
   AutoAllocationError,
@@ -90,8 +91,7 @@ export function createAutoAllocationDraft(
   }
   const preserved = !!reserved;
   const available = reserved?.remainingIncomeOere ?? incomeOere;
-  const suggestedTransport =
-    draft.transportationDismissed || preserved ? undefined : history?.transportationOere;
+  const suggestedTransport = preserved ? undefined : history?.transportationOere;
   let proposal;
   try {
     proposal = history
@@ -105,11 +105,12 @@ export function createAutoAllocationDraft(
       throw new Error(
         'The combined bill amounts are too large. Review your bills before trying again.',
       );
-    proposal = allocateFromSpendingHistory(available, bills, {
-      groceriesOere: incomeOere,
-      funOere: 0,
-    });
+    proposal = allocateBillsFirst(available, bills);
   }
+  if (history && 'shortfallOere' in proposal)
+    throw new Error(
+      'Monthly essentials exceed income. Review income, bills, groceries and transport.',
+    );
   const shortfallOere = !('split' in proposal) ? proposal.shortfallOere : 0;
   const base = !('split' in proposal)
     ? {

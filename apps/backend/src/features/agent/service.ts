@@ -14,12 +14,13 @@ type Context = {
   classifier?: Classifier | undefined;
 };
 
-export async function proposeBudget(
+export async function analyzeBudget(
   tools: Awaited<ReturnType<AccountService['planningTools']>>,
   ctx: Context,
-): Promise<BudgetSuggestion> {
+) {
   ctx.step('Reviewing income and bills');
-  const income = tools.income();
+  const sources = tools.income();
+  const income = sources?.amountOere;
   const labels: string[] = [];
   // Collect only requests which survived reconciliation, bill matching and retailer rules.
   const baseline = tools.analyze((features) => {
@@ -32,12 +33,27 @@ export async function proposeBudget(
   const evidence = result.size
     ? tools.analyze((features) => result.get(merchantLabel(features)) ?? null)
     : baseline;
-  const history = evidence.spendingHistory;
-  const bills = evidence.suggestions.flatMap((b) =>
-    b.confidence === 'RECURRING' && b.frequency && b.amountOere !== null && !isVariableCarCost(b)
-      ? [{ amountOere: b.amountOere, frequency: b.frequency }]
+  return { income, sources, source, evidence };
+}
+
+export function confirmedBills(evidence: BudgetSuggestion['evidence']) {
+  return evidence.suggestions.flatMap((bill) =>
+    bill.confidence === 'RECURRING' &&
+    bill.frequency &&
+    bill.amountOere !== null &&
+    !isVariableCarCost(bill)
+      ? [{ ...bill, amountOere: bill.amountOere, frequency: bill.frequency }]
       : [],
   );
+}
+
+export async function proposeBudget(
+  tools: Awaited<ReturnType<AccountService['planningTools']>>,
+  ctx: Context,
+): Promise<BudgetSuggestion> {
+  const { income, source, evidence } = await analyzeBudget(tools, ctx);
+  const history = evidence.spendingHistory;
+  const bills = confirmedBills(evidence);
   const base = { kind: 'budget' as const, source, evidence, allocation: null };
   if (!income)
     return {
@@ -59,14 +75,14 @@ export async function proposeBudget(
     return {
       ...base,
       explanation:
-        'Monthly bills exceed income. Review income and bills before allocating spending.',
+        'Monthly essentials exceed income. Review income and bills before allocating spending.',
     };
   const { split, ...allocation } = proposal;
   return {
     ...base,
     allocation,
     explanation:
-      'Median spending across complete months, limited to income after recurring bills. The remainder goes to savings. Check missing or uncertain bills before saving.',
+      'Balanced splits unused essentials allowance equally between Fun and Savings. Higher essential costs reduce the savings target. Check missing or uncertain bills before saving.',
   };
 }
 

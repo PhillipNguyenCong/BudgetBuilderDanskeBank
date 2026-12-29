@@ -1,8 +1,12 @@
 import {
+  AutoBudgetDraftSchema,
   BudgetListSchema,
+  BudgetPlanSchema,
   BudgetSchema,
   CreateBudgetSchema,
   UpdateBudgetSchema,
+  type BudgetPreference,
+  type DraftEstimates,
   type BudgetPlan,
 } from '@budget-builder/contracts';
 import { requestJson } from '../../../lib/api';
@@ -43,5 +47,19 @@ export async function updateBudget(
   return requestJson(`/api/v1/budgets/${encodeURIComponent(id)}`, BudgetSchema, signal, undefined, {
     method: 'PUT',
     body,
+  });
+}
+
+export function generateBudgetDraft(
+  accountId: string,
+  signal?: AbortSignal,
+  preference?: BudgetPreference,
+  estimates?: DraftEstimates,
+) {
+  return requestJson('/api/v1/budgets/auto-draft', BudgetPlanSchema, signal, undefined, {
+    method: 'POST',
+    body: AutoBudgetDraftSchema.parse({ accountId, preference, estimates }),
+    timeoutMs: 45000,
+    readOnly: true,
   });
 }

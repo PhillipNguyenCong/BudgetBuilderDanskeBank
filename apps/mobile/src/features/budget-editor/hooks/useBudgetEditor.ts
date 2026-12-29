@@ -36,7 +36,6 @@ export function useBudgetEditor({
       );
     return value;
   };
-  const [allocationEdited, markEdited] = useState(false);
   const [draft, setDraft] = useState(initialDraft);
   const [committedAmounts, setCommittedAmounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -89,7 +88,6 @@ export function useBudgetEditor({
   );
   function update(value: Draft) {
     if (busy) return;
-    if (value.widgets !== draft.widgets) markEdited(true);
     setDraft(value);
     setReviewed(false);
     onDirty?.();
@@ -160,7 +158,6 @@ export function useBudgetEditor({
   }
   function addSuggestedBills(targetId: string, suggestions: BillSuggestion[], onlyIfEmpty = false) {
     if (busy || !suggestions.length) return;
-    markEdited(true);
     setDraft((current) => {
       const next = insertSuggestedBills(current, targetId, suggestions, onlyIfEmpty);
       setCommittedAmounts((amounts) => ({
@@ -180,7 +177,6 @@ export function useBudgetEditor({
   }
   return {
     draft,
-    allocationEdited,
     overlay,
     reviewSavings,
     reviewed,

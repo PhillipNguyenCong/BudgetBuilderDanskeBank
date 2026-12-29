@@ -2,7 +2,8 @@ import { CategoryNotifications } from '../containers/CategoryNotifications';
 import { Button } from '../../../foundation/components/Button';
 import { isHistorical, monthLabel } from '../components/budgetMonth';
 import { BudgetMonthSchema } from '@budget-builder/contracts';
-import { Pressable, View } from 'react-native';
+import { useEffect } from 'react';
+import { AppState, Pressable, View } from 'react-native';
 import { colors, spacing } from '../../../foundation/theme/theme';
 import { Screen } from '../../../foundation/components/Screen';
 import { deleteBudget, listBudgets } from '../../budget-shared';
@@ -61,6 +62,21 @@ export function BudgetHomeScreen({
     loadSpending,
     month,
   );
+  const refreshSpending = spending.retry;
+  const hasSelection = !!selected;
+  useEffect(() => {
+    if (!active || !hasSelection) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshSpending();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refreshSpending();
+    }, 30_000);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [active, hasSelection, refreshSpending]);
   const showCurrentMonthShortcut =
     selected &&
     onReturnCurrentMonth &&
@@ -73,17 +89,26 @@ export function BudgetHomeScreen({
     <Screen
       contentStyle={selected ? { paddingTop: spacing.small, gap: spacing.medium } : undefined}
     >
-      {active &&
-      selected &&
-      spending.state.status === 'ready' &&
-      !!spending.state.data.uncategorizedCount ? (
+      {selected ? (
         <CategoryNotifications
           key={selected.id}
-          summary={spending.state.data}
+          summary={spending.state.status === 'ready' ? spending.state.data : undefined}
           refresh={spending.retry}
-          refreshing={spending.state.refreshing}
-          refreshFailed={!!spending.state.error}
+          refreshing={
+            spending.state.status === 'loading' ||
+            (spending.state.status === 'ready' && spending.state.refreshing)
+          }
+          refreshFailed={
+            spending.state.status === 'error' ||
+            (spending.state.status === 'ready' && !!spending.state.error)
+          }
         />
+      ) : null}
+      {selected?.plan.autoBudgetBasis === 'PROVISIONAL' ? (
+        <AppText variant="small">
+          Provisional budget · Limited spending history. Review your amounts as more transactions
+          become available.
+        </AppText>
       ) : null}
       {selected && onOpenBudgetLog ? (
         <View
@@ -119,14 +144,34 @@ export function BudgetHomeScreen({
       {showCurrentMonthShortcut && onReturnCurrentMonth ? (
         <Button label="Current month" variant="secondary" onPress={onReturnCurrentMonth} />
       ) : null}
-      {state.status === 'ready' && state.refreshing ? (
-        <AppText variant="small">Refreshing saved plans…</AppText>
-      ) : null}
-      {state.status === 'ready' && state.refreshError ? (
-        <AppText accessibilityRole="alert">
-          Could not refresh saved plans. Showing the previously loaded plan; use Refresh budgets to
-          retry.
-        </AppText>
+      {selected &&
+      ((state.status === 'ready' && state.refreshError) ||
+        (spending.state.status === 'ready' && !!spending.state.error)) ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: spacing.small,
+          }}
+        >
+          <AppText variant="small" accessibilityRole="alert" style={{ flex: 1 }}>
+            Couldn’t refresh. Showing last available data.
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry budget refresh"
+            style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}
+            onPress={() => {
+              retry();
+              spending.retry();
+            }}
+          >
+            <AppText variant="label" style={{ color: colors.blue }}>
+              Retry
+            </AppText>
+          </Pressable>
+        </View>
       ) : null}
       {state.status === 'loading' || (state.status === 'ready' && state.refreshing && !selected) ? (
         <BudgetsLoading />
@@ -147,12 +192,7 @@ export function BudgetHomeScreen({
           }}
           onEdit={onEdit}
           onRetry={retry}
-          showRefresh={
-            !!state.refreshError ||
-            !selected ||
-            spending.state.status === 'error' ||
-            (spending.state.status === 'ready' && !!spending.state.error)
-          }
+          showRefresh={!selected}
           spending={spending.state}
           onRetrySpending={spending.retry}
           onOpenPot={onOpenPot}

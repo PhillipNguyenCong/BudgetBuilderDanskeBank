@@ -150,3 +150,9 @@ The later [Budget log rule](../../docs/budget-log-story.md) bounds availableMont
 The default local memory runtime uses a synthetic account that starts on 1 December 2026 with up-to-date coverage and no December purchases. The demo timeline offers advances through December, a simulated data delay and a reset of the date and delay. The reset retains budgets. The local demo endpoints are available only in the synthetic memory runtime. Set `DEMO_TIMELINE=off` to use the static sample or remove a local `BANK_DATA_FILE` setting to use the synthetic timeline.
 
 Individual transit tickets and rides can target a spending pot with purpose `TRANSPORTATION`. The history and suggestion contracts include optional `transportationOere`. Existing plans stay unchanged until a customer saves an edit. Passes with clear recurring evidence use the existing bill workflow. Customer corrections take precedence. No migration is needed for the JSON plan.
+
+The account-backed Auto Budget endpoint accepts optional monthly estimates
+(`estimates.groceriesOere`, `transportationOere`, `extraIncomeOere`).
+See the [adaptive allocation protocol](../../docs/one-tap-auto-budget-story.md).
+Auto Budget uses a conservative main salary estimate and recent recurring
+SU. The manual salary endpoint still suggests the latest salary payment.

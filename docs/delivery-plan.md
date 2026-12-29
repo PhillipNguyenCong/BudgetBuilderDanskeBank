@@ -68,3 +68,13 @@ The [Budget log refinement](budget-log-story.md) now limits monthly views to act
 ## Local agent delivery — US-04 / US-06
 
 The native proposal and notification review flows now use the [local ADK worker](../apps/agent/README.md) and typed AG-UI events. See the [synthetic comparison](ai-budget-assistance.md#local-agent-comparison). Independent evaluation on representative approved data and device usability remain open.
+
+The [Auto Budget draft and transaction review slice](one-tap-auto-budget-story.md) joins local classification with editable draft generation and keeps the in-app notification count visible.
+
+### Adaptive Auto Budget
+
+US-03/04 and US-10 use the [adaptive allocation protocol](one-tap-auto-budget-story.md)
+for account-backed generation. Test variable pay with recurring SU, a budget
+with no room for savings, and extra income in each preference. Evaluate
+whether participants understand the flexible allowance, the provisional
+estimate and the effect of saving extra pay in a recurring monthly plan.

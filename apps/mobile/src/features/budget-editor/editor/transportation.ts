@@ -16,13 +16,5 @@ export function addTransportation(draft: Draft): Draft {
   const fun = widgets.findIndex((widget) => widget.purpose === 'FUN');
   widgets.splice(fun < 0 ? widgets.length : fun, 0, pot);
   pot.rows = [{ ...newRow(nextId({ ...draft, widgets })), label: 'Monthly transportation' }];
-  return { ...draft, widgets, transportationDismissed: false };
-}
-
-export function removeTransportation(draft: Draft): Draft {
-  return {
-    ...draft,
-    transportationDismissed: true,
-    widgets: draft.widgets.filter((widget) => widget.purpose !== 'TRANSPORTATION'),
-  };
+  return { ...draft, widgets };
 }

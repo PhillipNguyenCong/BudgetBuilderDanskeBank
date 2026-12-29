@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Transaction } from '@budget-builder/contracts';
-import { suggestSalary } from './index.js';
+import { planningIncome, suggestSalary } from './index.js';
 const tx = (
   id: string,
   date: string,
@@ -72,4 +72,25 @@ test('US-04: uses total as a source tie-break and recognises Danish salary', () 
     tx('b', '2026-08-31', 1000000, 'B'),
   ]);
   assert.equal(result.suggestion?.amountOere, 2700000);
+});
+
+test('US-04: combine recurring SU with conservative pay, ignoring loans and duplicate credits', () => {
+  const july = { ...tx('su1', '2026-07-30', 630000, 'SU'), text: 'SU' };
+  const august = { ...tx('su2', '2026-08-31', 630000, 'SU'), text: 'SU' };
+  const input = {
+    accountId: 'account',
+    date: '2026-09-03',
+    transactions: [
+      july,
+      august,
+      august,
+      { ...tx('loan', '2026-08-31', 200000), text: 'SU-lån' },
+      tx('pay1', '2026-07-31', 300000),
+      tx('pay2', '2026-08-31', 400000),
+    ],
+  };
+  assert.equal(planningIncome(input)?.amountOere, 930000);
+  assert.equal(planningIncome({ ...input, transactions: [july, august] })?.amountOere, 630000);
+  assert.equal(planningIncome({ ...input, transactions: [july] }), undefined);
+  assert.equal(suggest(input.transactions).suggestion?.amountOere, 400000);
 });

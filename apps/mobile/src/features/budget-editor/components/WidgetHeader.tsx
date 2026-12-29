@@ -40,7 +40,10 @@ export function WidgetHeader({
             ? 'Monthly transportation'
             : widget.purpose === 'FUN'
               ? 'Monthly fun'
-              : descriptions[widget.type]}
+              : widget.type === 'INCOME' &&
+                  widget.rows.some((row) => row.id === 'su' || row.id === 'extra-pay')
+                ? 'Monthly income'
+                : descriptions[widget.type]}
       </AppText>
     </View>
   );

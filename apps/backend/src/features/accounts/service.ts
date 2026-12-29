@@ -6,6 +6,7 @@ import {
   historyMonths,
   analyzeSpendingHistory,
   suggestSalary,
+  planningIncome,
   type MerchantPredictor,
 } from '@budget-builder/budget-core';
 export class AccountService {
@@ -79,8 +80,8 @@ export class AccountService {
       predictBill: this.predictBill,
     });
     return {
-      income: () =>
-        suggestSalary({ accountId, date, transactions: data.transactions }).suggestion?.amountOere,
+      accountName: data.account.name,
+      income: () => planningIncome(input),
       analyze: (predictMerchant?: MerchantPredictor) => ({
         accountId,
         snapshotDate: date,

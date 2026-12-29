@@ -12,7 +12,7 @@ jest.mock('../../budget-shared/api/agent', () => ({
 }));
 jest.mock('../api', () => ({ getBudgetActivity: jest.fn(), correctBudgetTransaction: jest.fn() }));
 
-it('US-06: skips without writing, saves an explicit category, advances and hides the empty inbox', async () => {
+it('US-06: skips without writing, saves an explicit category, advances and keeps the empty inbox visible', async () => {
   const budget = savedBudget();
   const records = ['first', 'second'].map((id) => ({
     ...activityItem(),
@@ -50,7 +50,9 @@ it('US-06: skips without writing, saves an explicit category, advances and hides
       onPreview={jest.fn()}
     />,
   );
-  await fireEvent.press(await screen.findByText('2 transactions need a category'));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Notifications. 2 transactions need a category' }),
+  );
   expect(await screen.findByText('first')).toBeTruthy();
   expect(await screen.findByText(/AI suggestion ·/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Save and next' })).toBeDisabled();
@@ -58,6 +60,11 @@ it('US-06: skips without writing, saves an explicit category, advances and hides
   expect(correctBudgetTransaction).not.toHaveBeenCalled();
   expect(await screen.findByText('second')).toBeTruthy();
   await fireEvent.press(screen.getAllByText(/^Expense ·/)[0]!);
+  jest.mocked(correctBudgetTransaction).mockRejectedValueOnce(new Error('Could not save.'));
+  await fireEvent.press(screen.getByText('Save and next'));
+  expect(await screen.findByText('Could not save.')).toBeTruthy();
+  expect(screen.getByText('2 transactions remaining')).toBeTruthy();
+  expect(screen.getByText(/^Selected · Expense ·/)).toBeTruthy();
   await fireEvent.press(screen.getByText('Save and next'));
   expect(correctBudgetTransaction).toHaveBeenCalledWith(
     budget.id,
@@ -69,6 +76,11 @@ it('US-06: skips without writing, saves an explicit category, advances and hides
   expect(await screen.findByText('first')).toBeTruthy();
   await fireEvent.press(screen.getByText('Transfer · exclude from spending'));
   await fireEvent.press(screen.getByText('Save category'));
-  await waitFor(() => expect(screen.queryByText('Notifications')).toBeNull());
+  expect(await screen.findByText('No transactions to categorize')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Close'));
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Notifications. 0 transactions need a category' }),
+  );
+  await waitFor(() => expect(screen.getByText('No transactions to categorize')).toBeTruthy());
   expect(records).toHaveLength(0);
 });

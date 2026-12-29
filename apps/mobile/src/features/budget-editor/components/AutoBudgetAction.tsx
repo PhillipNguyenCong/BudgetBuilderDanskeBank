@@ -183,10 +183,11 @@ export function AutoBudgetAction(props: AutoBudgetOptions) {
                 {outcome.history.completeMonths === 1
                   ? 'Initial estimate from one complete month'
                   : 'Used median monthly spending'}{' '}
-                from {outcome.history.from} to {outcome.history.to}. Bills were reserved first and
-                the remaining amount is suggested for Savings. {outcome.history.reviewCount} records
-                need review, including {formatDkk(outcome.history.excludedOere)} in known debits
-                excluded from the calculation.
+                from {outcome.history.from} to {outcome.history.to}. Balanced shares surplus equally
+                between Fun and Savings. Higher essential costs reduce the savings target.{' '}
+                {outcome.history.reviewCount} records need review, including{' '}
+                {formatDkk(outcome.history.excludedOere)} in known debits excluded from the
+                calculation.
               </AppText>
             ) : (
               <AppText>

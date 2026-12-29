@@ -10,8 +10,10 @@ import {
   TransactionPageSchema,
   PaymentPageSchema,
   CreateBudgetSchema,
+  AutoBudgetDraftSchema,
   UpdateBudgetSchema,
   BudgetSchema,
+  BudgetPlanSchema,
   BudgetListSchema,
   ErrorSchema,
   createBudgetExample,
@@ -35,8 +37,10 @@ const schemas = {
   TransactionPage: TransactionPageSchema,
   PaymentPage: PaymentPageSchema,
   CreateBudget: CreateBudgetSchema,
+  AutoBudgetDraft: AutoBudgetDraftSchema,
   UpdateBudget: UpdateBudgetSchema,
   Budget: BudgetSchema,
+  BudgetPlan: BudgetPlanSchema,
   BudgetList: BudgetListSchema,
   ApiError: ErrorSchema,
   SpendingSummary: SpendingSummarySchema,
@@ -230,6 +234,16 @@ export const openapi = {
     },
     '/api/v1/accounts/{id}/payments': {
       get: read('PaymentPage', 'listPayments', [id, ...pagination]),
+    },
+    '/api/v1/budgets/auto-draft': {
+      post: {
+        operationId: 'generateBudgetDraft',
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: ref('AutoBudgetDraft') } },
+        },
+        responses: { '200': response('BudgetPlan', 'Editable budget draft'), ...errors },
+      },
     },
     '/api/v1/budgets': {
       get: read('BudgetList', 'listBudgets'),

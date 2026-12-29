@@ -1,7 +1,13 @@
+import { draftGuidance } from '@budget-builder/budget-core/allocations';
+import { BudgetPreferenceDialog } from '../components/BudgetPreferenceDialog';
+
+import type { DraftEstimates, BudgetPreference } from '@budget-builder/contracts';
 import { useSalarySuggestion } from '../hooks/useSalarySuggestion';
-import type { Budget } from '@budget-builder/contracts';
+import { AppText } from '../../../foundation/components/AppText';
+import type { Budget, BudgetPlan } from '@budget-builder/contracts';
 import { useEffect, useMemo, useState, useRef, type ComponentRef } from 'react';
 import { AccessibilityInfo, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
+import { Button } from '../../../foundation/components/Button';
 import { Screen } from '../../../foundation/components/Screen';
 import { spacing } from '../../../foundation/theme/theme';
 import { BudgetEditor } from '../../budget-editor';
@@ -50,7 +56,23 @@ export function CreateBudgetScreen({
     });
   }
   const [infoOpen, setInfoOpen] = useState(false);
+  const [estimates, setEstimates] = useState<DraftEstimates>({});
+  const [choosing, setChoosing] = useState(false);
   const [initialPlan] = useState(manualPlan);
+  const [generated, setGenerated] = useState<{
+    preference: BudgetPreference;
+    plan: BudgetPlan;
+    revision: number;
+  }>();
+  const editedName = useRef<string>(undefined);
+  function fillDraft(plan: BudgetPlan, preference: BudgetPreference) {
+    setGenerated((previous) => ({
+      preference,
+      plan: { ...plan, name: editedName.current ?? plan.name },
+      revision: (previous?.revision ?? 0) + 1,
+    }));
+    onDirty();
+  }
   const salary = useSalarySuggestion(accountId, services.salary);
   const flow = useBudgetCreation(accountId, onCreated, onBusy, services);
   const loadSuggestions = useMemo(
@@ -66,6 +88,17 @@ export function CreateBudgetScreen({
     });
     return () => back.remove();
   }, [step, flow.busy, setStep]);
+  const feedback = (
+    <SaveRecoveryFeedback
+      error={flow.error}
+      needsCheck={flow.needsCheck}
+      checking={flow.checking}
+      checkMessage={flow.checkMessage}
+      existing={flow.existing}
+      onCheck={() => void flow.checkSaved()}
+      onOpenExisting={onOpenExisting}
+    />
+  );
   return (
     <>
       <Screen contentStyle={styles.screen} scrollResetKey={step}>
@@ -98,30 +131,59 @@ export function CreateBudgetScreen({
             <BudgetSetupError message={flow.state.message} onRetry={flow.retry} />
           ) : (
             <>
+              {step === 'allocate' && services.generateDraft ? (
+                <Button
+                  label={flow.autoBusy ? 'Filling budget…' : 'Auto Budget'}
+                  disabled={flow.busy || flow.needsCheck || flow.checking}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setChoosing(true);
+                  }}
+                />
+              ) : null}
+              {choosing && (
+                <BudgetPreferenceDialog
+                  initialEstimates={estimates}
+                  initial={generated?.preference ?? 'Balanced'}
+                  close={() => setChoosing(false)}
+                  confirm={(preference, estimates) => {
+                    setEstimates(estimates);
+                    setChoosing(false);
+                    void flow.generateDraft(preference, estimates, (plan) =>
+                      fillDraft(plan, preference),
+                    );
+                  }}
+                />
+              )}
+              {step === 'allocate' && generated ? (
+                <AppText variant="small" accessibilityLiveRegion="polite">
+                  {generated.preference} budget.{' '}
+                  {generated.plan.autoBudgetBasis === 'PROVISIONAL'
+                    ? 'Provisional amounts filled. Edit them before continuing if needed.'
+                    : 'Based on your spending history. You can edit all amounts.'}{' '}
+                  {draftGuidance(generated.plan)} Check the income estimate before saving. It uses
+                  the lowest of up to three recent pay months and any detected recurring SU.
+                </AppText>
+              ) : null}
+              {step === 'allocate' ? feedback : null}
               <BudgetEditor
-                proposalAccountId={services === creationServices ? accountId : undefined}
+                showDraftAutoBudget={!services.generateDraft}
                 creationStep={step}
                 onNext={() => setStep('review')}
-                initialPlan={initialPlan}
-                startBlank
+                key={generated?.revision ?? 0}
+                initialPlan={generated?.plan ?? initialPlan}
+                startBlank={!generated}
+                onNameChange={(name) => {
+                  editedName.current = name;
+                }}
                 salarySuggestion={salary?.data}
                 loadBillSuggestions={loadSuggestions}
                 onDirty={onDirty}
                 onSubmit={(plan) => void flow.submit(plan)}
                 busy={flow.busy}
                 submitDisabled={flow.needsCheck || flow.checking}
-                feedback={
-                  <SaveRecoveryFeedback
-                    error={flow.error}
-                    needsCheck={flow.needsCheck}
-                    checking={flow.checking}
-                    checkMessage={flow.checkMessage}
-                    existing={flow.existing}
-                    onCheck={() => void flow.checkSaved()}
-                    onOpenExisting={onOpenExisting}
-                  />
-                }
               />
+              {step === 'review' ? feedback : null}
             </>
           )}
         </View>

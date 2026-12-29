@@ -463,6 +463,8 @@ test('US-06: transport purpose survives rename, known trips count once, missing 
   const transactions = [
     transaction('ride', 'UBER BV', 8611),
     transaction('ticket', 'DSB APP', 4950),
+    transaction('fuel', 'Gas station', 35000),
+    transaction('charge', 'EV charging', 12000),
     { ...transaction('missing', 'DSB'), amountOere: null },
   ];
   const result = buildSpendingSnapshot({
@@ -473,9 +475,9 @@ test('US-06: transport purpose survives rename, known trips count once, missing 
     date: '2026-10-15',
     coverage: { from: '2026-10-01', to: '2026-10-15', completeMonths: 0 },
   });
-  assert.equal(result.overall.recordedSpendingOere, 13561);
-  assert.equal(result.pots[0]!.numbers.recordedSpendingOere, 13561);
+  assert.equal(result.overall.recordedSpendingOere, 60561);
+  assert.equal(result.pots[0]!.numbers.recordedSpendingOere, 60561);
   assert.ok(result.activity.every((row) => row.potId === transport.id));
   assert.equal(result.uncategorized.length, 0);
-  assert.equal(snapshot(transactions).uncategorized.length, 2);
+  assert.equal(snapshot(transactions).uncategorized.length, 4);
 });

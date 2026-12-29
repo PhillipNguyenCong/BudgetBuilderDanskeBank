@@ -23,7 +23,9 @@ test('US-04/06: live local agent, synthetic streamed draft and explicit category
   }
   const p = await run('accounts/demo-account/budget-suggestions', {});
   assert.equal(p.source, 'LOCAL_AGENT');
-  assert.equal(p.allocation.transportationOere, 8611);
+  assert.equal(p.allocation.transportationOere, 89000);
+  assert.equal(p.allocation.groceriesOere, 326000);
+  assert.equal(p.allocation.fixedExpensesOere, 980000);
   const draft = createDraft(manualPlan());
   draft.name = 'Synthetic';
   draft.widgets[0].rows[0].input = amountText(p.allocation.incomeOere);
@@ -32,10 +34,20 @@ test('US-04/06: live local agent, synthetic streamed draft and explicit category
   assert.deepEqual(amounts, p.allocation);
   const validated = validateDraft(result.draft);
   assert.ok(validated.plan, validated.error);
+  const generated = (
+    await api.post('/api/v1/budgets/auto-draft').send({ accountId: 'demo-account' }).expect(200)
+  ).body;
+  assert.equal(generated.autoBudgetBasis, 'HISTORY');
+  assert.equal(
+    generated.pots.find((pot) => pot.purpose === 'FUN').rows[0].amountOere,
+    p.allocation.funOere,
+  );
+  assert.ok(p.allocation.funOere >= 65000);
+  assert.deepEqual((await api.get('/api/v1/budgets').expect(200)).body.items, []);
   const saved = (
     await api
       .post('/api/v1/budgets')
-      .send({ accountId: 'demo-account', plan: validated.plan })
+      .send({ accountId: 'demo-account', plan: generated })
       .expect(201)
   ).body;
   for (let i = 0; i < 3; i++)
